@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}3D-каталог мебели{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script type="module"
+            src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+</head>
+<body>
+<header class="app-header">
+    <div class="container app-header__inner">
+        <a class="brand" href="/">
+            <span class="brand__mark">3D</span>
+            <span class="brand__text">Каталог мебели<small>FastAPI · PostgreSQL · model-viewer</small></span>
+        </a>
+        <nav class="app-nav">
+            <a href="/">Витрина</a>
+        </nav>
+    </div>
+</header>
+
+<main class="container app-main">
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="app-footer">
+    <div class="container">
+        <span>Учебный проект «3D-каталог мебели для электронной коммерции»</span>
+        <span class="muted">Часть 4 · веб-приложение</span>
+    </div>
+</footer>
+</body>
+</html>

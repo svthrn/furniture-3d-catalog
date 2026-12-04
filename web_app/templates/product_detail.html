@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} — 3D-каталог мебели{% endblock %}
+
+{% block content %}
+{% if message %}<div class="flash">{{ message }}</div>{% endif %}
+
+<nav class="breadcrumbs"><a href="/">Витрина</a> <span>/</span> <span>{{ product.name }}</span></nav>
+
+<section class="product-head card">
+    <div>
+        <h1>{{ product.name }}</h1>
+        <p class="muted">{{ product.category.name }} · {{ format_dims(product) }}</p>
+    </div>
+    <div class="product-head__meta">
+        <span class="muted small">Вариантов SKU: {{ product.variants|length }}</span>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Варианты (SKU)</h2>
+    <div class="tabs" role="tablist">
+        {% for variant in product.variants %}
+        <button class="tab {% if loop.first %}is-active{% endif %}" type="button"
+                data-tab="variant-{{ variant.id }}" role="tab">
+            <span class="swatch swatch--sm" style="background: {{ variant.color_hex }}"></span>
+            {{ variant.sku }}
+        </button>
+        {% endfor %}
+    </div>
+
+    {% for variant in product.variants %}
+    <div class="tab-panel {% if loop.first %}is-active{% endif %}" id="variant-{{ variant.id }}">
+        <div class="variant-meta">
+            <span>СКУ: <strong>{{ variant.sku }}</strong></span>
+            <span>Цвет: <strong>{{ variant.color_hex }}</strong></span>
+            <span>Цена: <strong>{{ format_price(variant.price) }}</strong></span>
+        </div>
+
+        <div class="upload-block">
+            <h3>Загрузить новую версию модели</h3>
+            <form method="post" action="/variants/{{ variant.id }}/upload" enctype="multipart/form-data">
+                <input type="file" name="files" accept=".glb,.usdz" multiple required>
+                <input type="text" name="created_by" value="web-app" hidden>
+                <button class="btn btn--primary" type="submit">Загрузить .glb / .usdz</button>
+            </form>
+            <p class="muted small">Допустимы только файлы .glb и .usdz. Будет создана версия N+1 со статусом DRAFT.</p>
+        </div>
+
+        <h3>Версии модели</h3>
+        {% if variant.models %}
+            {% for model in variant.models %}
+            <article class="model-card {% if model.is_current %}is-current{% endif %}">
+                <header class="model-card__head">
+                    <span class="model-card__version">Версия {{ model.version }}</span>
+                    <span class="badge badge--{{ model.overall_status|lower }}">{{ model.overall_status }}</span>
+                    {% if model.is_current %}<span class="badge badge--current">Актуальная</span>{% endif %}
+                </header>
+                {% include "_model_actions.html" %}
+            </article>
+            {% endfor %}
+        {% else %}
+            <p class="muted">Для этого варианта ещё нет загруженных моделей.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+
+<script>
+    document.querySelectorAll('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            var target = tab.getAttribute('data-tab');
+            document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('is-active'); });
+            document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('is-active'); });
+            tab.classList.add('is-active');
+            var panel = document.getElementById(target);
+            if (panel) { panel.classList.add('is-active'); }
+        });
+    });
+</script>
+{% endblock %}

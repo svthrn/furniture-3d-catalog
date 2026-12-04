@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Витрина каталога — 3D-каталог мебели{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Витрина мебели с 3D/AR-просмотром</h1>
+    <p class="muted">Фильтруйте каталог по категории, цене и готовности модели к площадке.</p>
+</section>
+
+<form class="filters card" method="get" action="/">
+    <div class="filters__grid">
+        <label class="field">
+            <span>Поиск</span>
+            <input type="text" name="search" value="{{ filters.search }}" placeholder="Название или SKU">
+        </label>
+        <label class="field">
+            <span>Категория</span>
+            <select name="category">
+                <option value="">Все категории</option>
+                {% for c in categories %}
+                <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="field">
+            <span>Цена от</span>
+            <input type="number" min="0" step="1" name="min_price" value="{{ filters.min_price }}" placeholder="0">
+        </label>
+        <label class="field">
+            <span>Цена до</span>
+            <input type="number" min="0" step="1" name="max_price" value="{{ filters.max_price }}" placeholder="50000">
+        </label>
+        <label class="field">
+            <span>Готовность к площадке</span>
+            <select name="platform_readiness">
+                <option value="">Любая</option>
+                {% for p in platforms %}
+                <option value="{{ p.code }}" {% if filters.platform_readiness == p.code %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <div class="filters__actions">
+            <button class="btn btn--primary" type="submit">Применить</button>
+            <a class="btn btn--ghost" href="/">Сбросить</a>
+        </div>
+    </div>
+</form>
+
+<p class="results-count">Найдено товаров: <strong>{{ products|length }}</strong></p>
+
+{% if products %}
+<div class="product-grid">
+    {% for product in products %}
+    {% set first = product.variants[0] %}
+    <article class="product-card card">
+        <a class="product-card__media" href="/products/{{ product.id }}">
+            <span class="swatch" style="background: {{ first.color_hex }}"></span>
+            <span class="product-card__cat">{{ product.category.name }}</span>
+        </a>
+        <div class="product-card__body">
+            <h2 class="product-card__title"><a href="/products/{{ product.id }}">{{ product.name }}</a></h2>
+            <p class="muted small">{{ format_dims(product) }}</p>
+
+            <div class="badges">
+                {% for variant in product.variants %}
+                    {% set model = variant.model %}
+                    {% set has_glb = model and model.files | selectattr('format', 'equalto', 'GLB') | list | length > 0 %}
+                    {% set has_usdz = model and model.files | selectattr('format', 'equalto', 'USDZ') | list | length > 0 %}
+                    {% if has_glb %}<span class="badge badge--3d">3D</span>{% endif %}
+                    {% if has_usdz %}<span class="badge badge--ar">AR</span>{% endif %}
+                    {% if model %}
+                        <span class="badge badge--{{ model.overall_status|lower }}">{{ model.overall_status }}</span>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <ul class="variant-list">
+                {% for variant in product.variants %}
+                <li>
+                    <span class="variant-list__sku">{{ variant.sku }}</span>
+                    <span class="variant-list__price">{{ format_price(variant.price) }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+
+            <a class="btn btn--primary btn--block" href="/products/{{ product.id }}">Открыть карточку</a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty card">
+    <p>По заданным фильтрам товары не найдены.</p>
+    <a class="btn btn--ghost" href="/">Сбросить фильтры</a>
+</div>
+{% endif %}
+{% endblock %}

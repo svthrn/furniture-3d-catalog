@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}3D-просмотр — {{ model.product.name }}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs">
+    <a href="/">Витрина</a> <span>/</span>
+    <a href="/products/{{ model.product.id }}">{{ model.product.name }}</a> <span>/</span>
+    <span>Версия {{ model.version }}</span>
+</nav>
+
+<section class="card viewer-head">
+    <div>
+        <h1>{{ model.product.name }}</h1>
+        <p class="muted">{{ model.variant.sku }} · версия {{ model.version }} ·
+            <span class="badge badge--{{ model.overall_status|lower }}">{{ model.overall_status }}</span></p>
+    </div>
+    <div class="viewer-head__tools">
+        <a class="btn btn--ghost" href="/products/{{ model.product.id }}">← Вернуться к товару</a>
+    </div>
+</section>
+
+<section class="card viewer-stage">
+    {% if primary_src %}
+    <model-viewer
+        id="primary-viewer"
+        src="{{ primary_src }}"
+        {% if ios_src and glb %}ios-src="{{ ios_src }}"{% endif %}
+        alt="{{ alt_text }}"
+        camera-controls
+        auto-rotate
+        ar
+        ar-modes="webxr scene-viewer quick-look"
+        shadow-intensity="1"
+        exposure="1"
+        style="width: 100%; height: 540px; background-color: #f4f5f7; border-radius: 12px;">
+        <button class="btn btn--primary" slot="ar-button">Смотреть в AR</button>
+        <div class="viewer-fallback" slot="poster">3D-модель недоступна в браузере</div>
+    </model-viewer>
+    {% else %}
+    <div class="empty"><p>У этой версии модели нет файлов GLB/USDZ для просмотра.</p></div>
+    {% endif %}
+
+    <div class="viewer-files">
+        {% if glb %}
+        <a class="btn btn--ghost btn--sm" href="/models/{{ model.id }}/download/glb">Скачать GLB</a>
+        {% endif %}
+        {% if usdz %}
+        <a class="btn btn--ghost btn--sm" href="/models/{{ model.id }}/download/usdz">Скачать USDZ (AR / iOS)</a>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card embed-block">
+    <h2>Операция 5. Код для встраивания</h2>
+    <p class="muted small">
+        Готовый HTML-тег <code>&lt;model-viewer&gt;</code> с реальными путями к файлам этой
+        версии модели. Скопируйте его в свой интернет-магазин — 3D/AR-просмотр заработает
+        без дополнительных библиотек.
+    </p>
+    <textarea id="embed-code" class="embed-code" rows="14" readonly>{{ embed_code }}</textarea>
+    <button class="btn btn--primary btn--sm" type="button" id="copy-embed">Скопировать код</button>
+</section>
+
+<script>
+    (function () {
+        var btn = document.getElementById('copy-embed');
+        var area = document.getElementById('embed-code');
+        if (btn && area) {
+            btn.addEventListener('click', function () {
+                area.select();
+                if (navigator.clipboard) { navigator.clipboard.writeText(area.value); }
+                btn.textContent = 'Скопировано';
+            });
+        }
+    })();
+</script>
+{% endblock %}
