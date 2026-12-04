@@ -68,42 +68,46 @@
             {% if report.profile_name %}<span class="muted small">{{ report.profile_name }} · ред. {{ report.revision_no }}</span>{% endif %}
             {% if report.first_failure_rule %}<span class="muted small">Первое проваленное правило: <strong>{{ report.first_failure_rule }}</strong></span>{% endif %}
         </p>
-        <table class="table">
-            <thead>
-                <tr><th>Правило</th><th>Файл</th><th>Исход</th><th>Детали</th></tr>
-            </thead>
-            <tbody>
-                {% for check in report.checks %}
-                <tr class="{% if check.outcome == 'FAILED' %}row--fail{% endif %}">
-                    <td><code>{{ check.rule_code }}</code></td>
-                    <td>{{ check.file_name or '—' }}</td>
-                    <td><span class="badge badge--{{ check.outcome|lower }}">{{ check.outcome }}</span></td>
-                    <td class="details">{{ check.reason or '—' }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th>Правило</th><th>Файл</th><th>Исход</th><th>Детали</th></tr>
+                </thead>
+                <tbody>
+                    {% for check in report.checks %}
+                    <tr class="{% if check.outcome == 'FAILED' %}row--fail{% endif %}">
+                        <td><code>{{ check.rule_code }}</code></td>
+                        <td>{{ check.file_name or '—' }}</td>
+                        <td><span class="badge badge--{{ check.outcome|lower }}">{{ check.outcome }}</span></td>
+                        <td class="details">{{ check.reason or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     {% else %}
         <p class="muted small">Проверка не запускалась.</p>
     {% endif %}
 
     <h4>История отправок на площадки</h4>
     {% if model.submissions %}
-    <table class="table">
-        <thead>
-            <tr><th>Площадка</th><th>Результат</th><th>Причина отказа</th><th>Дата</th></tr>
-        </thead>
-        <tbody>
-            {% for sub in model.submissions %}
-            <tr class="{% if sub.result == 'REJECTED' %}row--fail{% endif %}">
-                <td>{{ sub.profile_name }}</td>
-                <td><span class="badge badge--{{ sub.result|lower }}">{{ sub.result }}</span></td>
-                <td>{{ sub.rejection_reason or '—' }}</td>
-                <td class="muted small">{{ sub.submitted_at.strftime('%d.%m.%Y %H:%M') if sub.submitted_at else '—' }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr><th>Площадка</th><th>Результат</th><th>Причина отказа</th><th>Дата</th></tr>
+            </thead>
+            <tbody>
+                {% for sub in model.submissions %}
+                <tr class="{% if sub.result == 'REJECTED' %}row--fail{% endif %}">
+                    <td>{{ sub.profile_name }}</td>
+                    <td><span class="badge badge--{{ sub.result|lower }}">{{ sub.result }}</span></td>
+                    <td>{{ sub.rejection_reason or '—' }}</td>
+                    <td class="muted small">{{ sub.submitted_at.strftime('%d.%m.%Y %H:%M') if sub.submitted_at else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
     <p class="muted small">Отправок не было.</p>
     {% endif %}

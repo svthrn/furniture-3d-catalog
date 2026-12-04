@@ -74,16 +74,18 @@
                 {% endfor %}
             </div>
 
-            <ul class="variant-list">
-                {% for variant in product.variants %}
-                <li>
-                    <span class="variant-list__sku">{{ variant.sku }}</span>
-                    <span class="variant-list__price">{{ format_price(variant.price) }}</span>
-                </li>
-                {% endfor %}
-            </ul>
+            <div class="product-card__foot">
+                <ul class="variant-list">
+                    {% for variant in product.variants %}
+                    <li>
+                        <span class="variant-list__sku">{{ variant.sku }}</span>
+                        <span class="variant-list__price">{{ format_price(variant.price) }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
 
-            <a class="btn btn--primary btn--block" href="/products/{{ product.id }}">Открыть карточку</a>
+                <a class="btn btn--primary btn--block" href="/products/{{ product.id }}">Открыть карточку</a>
+            </div>
         </div>
     </article>
     {% endfor %}
