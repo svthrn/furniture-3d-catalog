@@ -7,9 +7,10 @@ import java.util.OptionalLong;
 /**
  * Файл 3D-модели (таблица model_files).
  *
- * <p>Размер хранится как исходное значение {@code Object}: так некорректный ввод (null, отрицательное,
- * дробное, логическое) можно отличить и забраковать, как в процедурном прототипе. Формат хранится строкой
- * для того же: отсутствующий или неизвестный формат не должен приводить к исключению.
+ * <p>Размер хранится как {@code Long}: null («не указан») и отрицательное значение считаются
+ * некорректными и бракуются правилом размера. Нецелые и нечисловые значения из внешнего ввода
+ * отсеиваются раньше, при разборе запроса (см. {@code RawSizeParser}). Формат хранится строкой:
+ * отсутствующий или неизвестный формат не должен приводить к исключению.
  * Массив байт копируется при создании и при чтении.
  */
 public record ModelFile(
@@ -17,7 +18,7 @@ public record ModelFile(
         Long modelId,
         String fileName,
         String formatRaw,
-        Object sizeBytes,
+        Long sizeBytes,
         byte[] contentBytes,
         String sha256Hash) {
 
@@ -27,8 +28,13 @@ public record ModelFile(
         contentBytes = contentBytes == null ? null : contentBytes.clone();
     }
 
-    public static ModelFile of(String fileName, String format, Object sizeBytes, byte[] contentBytes) {
+    public static ModelFile of(String fileName, String format, Long sizeBytes, byte[] contentBytes) {
         return new ModelFile(null, null, fileName, format, sizeBytes, contentBytes, null);
+    }
+
+    /** Фабрика для int-размеров (длина массива, литералы). */
+    public static ModelFile of(String fileName, String format, int sizeBytes, byte[] contentBytes) {
+        return of(fileName, format, Long.valueOf(sizeBytes), contentBytes);
     }
 
     @Override
@@ -49,14 +55,19 @@ public record ModelFile(
         return ModelFormat.parse(formatRaw);
     }
 
-    /** Корректный размер: целое число не меньше нуля. Логическое, дробное, null и отрицательное — пусто. */
+    /** Корректный размер: число не меньше нуля. null и отрицательное значение — пусто. */
     public OptionalLong validSize() {
-        return switch (sizeBytes) {
-            case Long value when value >= 0 -> OptionalLong.of(value);
-            case Integer value when value >= 0 -> OptionalLong.of(value);
-            case Short value when value >= 0 -> OptionalLong.of(value);
-            case Byte value when value >= 0 -> OptionalLong.of(value);
-            case null, default -> OptionalLong.empty();
-        };
+        return sizeBytes != null && sizeBytes >= 0 ? OptionalLong.of(sizeBytes) : OptionalLong.empty();
+    }
+
+    /**
+     * Согласован ли заявленный размер с переданным содержимым: если байт нет, сравнивать не с чем
+     * (true); иначе размер должен быть указан и равен длине массива.
+     */
+    public boolean isSizeConsistentWithContent() {
+        if (contentBytes == null) {
+            return true;
+        }
+        return sizeBytes != null && sizeBytes == contentBytes.length;
     }
 }

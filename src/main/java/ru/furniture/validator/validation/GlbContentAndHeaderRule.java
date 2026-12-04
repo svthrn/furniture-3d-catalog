@@ -2,6 +2,7 @@ package ru.furniture.validator.validation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import ru.furniture.validator.glb.GlbBinaryHeaderValidator;
 import ru.furniture.validator.glb.GlbHeaderResult;
 import ru.furniture.validator.model.Model3D;
@@ -21,7 +22,7 @@ public final class GlbContentAndHeaderRule implements ValidationRule {
     private final GlbBinaryHeaderValidator headerValidator;
 
     public GlbContentAndHeaderRule(GlbBinaryHeaderValidator headerValidator) {
-        this.headerValidator = headerValidator;
+        this.headerValidator = Objects.requireNonNull(headerValidator, "headerValidator");
     }
 
     @Override
@@ -38,7 +39,7 @@ public final class GlbContentAndHeaderRule implements ValidationRule {
             }
             results.add(ValidationCheckResult.passed(RuleCode.GLB_CONTENT, file,
                     "Файл '" + file.fileName() + "': байты содержимого переданы"));
-            GlbHeaderResult header = headerValidator.validate(file.contentBytes());
+            GlbHeaderResult header = headerValidator.validate(file.contentBytes(), revision.strictGlbVersion());
             if (header.valid()) {
                 results.add(ValidationCheckResult.passed(RuleCode.GLB_HEADER, file,
                         "Заголовок GLB '" + file.fileName() + "' валиден"));

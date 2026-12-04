@@ -18,7 +18,15 @@ public final class GlbBinaryHeaderValidator {
     private static final String MAGIC = "glTF";
     private static final long SUPPORTED_VERSION = 2L;
 
+    /** Проверка с версией glTF по умолчанию (2). */
     public GlbHeaderResult validate(byte[] fileBytes) {
+        return validate(fileBytes, SUPPORTED_VERSION);
+    }
+
+    /**
+     * @param expectedVersion ожидаемая версия glTF (uint32), например {@code ProfileRevision.strictGlbVersion()}
+     */
+    public GlbHeaderResult validate(byte[] fileBytes, long expectedVersion) {
         byte[] bytes = fileBytes == null ? new byte[0] : fileBytes;
         List<String> errors = new ArrayList<>();
         int actualLength = bytes.length;
@@ -40,8 +48,8 @@ public final class GlbBinaryHeaderValidator {
         if (!MAGIC.equals(magic)) {
             errors.add("Некорректная сигнатура magic: ожидалось 'glTF', получено '" + magic + "'");
         }
-        if (version != SUPPORTED_VERSION) {
-            errors.add("Неподдерживаемая версия glTF: ожидается 2, получено " + version);
+        if (version != expectedVersion) {
+            errors.add("Неподдерживаемая версия glTF: ожидается " + expectedVersion + ", получено " + version);
         }
         if (declaredLength != actualLength) {
             errors.add("Длина в заголовке " + declaredLength + " байт не равна фактической " + actualLength + " байт");
@@ -54,7 +62,8 @@ public final class GlbBinaryHeaderValidator {
         if (chunkEnd > actualLength) {
             errors.add("Длина первого чанка " + chunkLength + " байт выходит за конец файла (конец чанка "
                     + chunkEnd + " > длина файла " + actualLength + ")");
-        } else if (chunkEnd > declaredLength) {
+        }
+        if (chunkEnd > declaredLength) {
             errors.add("Длина первого чанка " + chunkLength + " байт выходит за объявленную длину файла "
                     + declaredLength);
         }

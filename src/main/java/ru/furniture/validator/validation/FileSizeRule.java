@@ -11,12 +11,23 @@ import ru.furniture.validator.model.RuleCode;
 import ru.furniture.validator.model.ValidationCheckResult;
 
 /**
- * Размер каждого файла: обязателен, целый, не отрицательный и не больше лимита редакции.
- * Размер, равный лимиту, допустим.
+ * Размер каждого файла: обязателен, не отрицателен и не больше лимита редакции.
+ * Размер, равный лимиту, допустим. В режиме {@code verifyContentLengthMatch} дополнительно
+ * требуется, чтобы заявленный размер совпадал с длиной переданных байт (реальные файлы).
  */
 public final class FileSizeRule implements ValidationRule {
 
     private static final double MB = 1024.0 * 1024.0;
+
+    private final boolean verifyContentLengthMatch;
+
+    public FileSizeRule() {
+        this(false);
+    }
+
+    public FileSizeRule(boolean verifyContentLengthMatch) {
+        this.verifyContentLengthMatch = verifyContentLengthMatch;
+    }
 
     @Override
     public List<ValidationCheckResult> check(Model3D model, ProfileRevision revision) {
@@ -27,6 +38,11 @@ public final class FileSizeRule implements ValidationRule {
                 results.add(ValidationCheckResult.failed(RuleCode.FILE_SIZE, file, String.format(Locale.ROOT,
                         "Файл '%s' (%s): размер size_bytes не указан или некорректен",
                         file.fileName(), file.formatName())));
+            } else if (verifyContentLengthMatch && !file.isSizeConsistentWithContent()) {
+                results.add(ValidationCheckResult.failed(RuleCode.FILE_SIZE, file, String.format(Locale.ROOT,
+                        "Файл '%s' (%s): заявленный размер %d байт не совпадает с фактическим размером "
+                                + "содержимого %d байт",
+                        file.fileName(), file.formatName(), size.getAsLong(), file.contentBytes().length)));
             } else if (size.getAsLong() > revision.maxFileSizeBytes()) {
                 results.add(ValidationCheckResult.failed(RuleCode.FILE_SIZE, file, String.format(Locale.ROOT,
                         "Файл '%s' (%s) превышает лимит: %.2f МБ > %.2f МБ",

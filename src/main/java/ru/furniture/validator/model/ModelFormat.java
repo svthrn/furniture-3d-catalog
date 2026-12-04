@@ -8,12 +8,15 @@ public enum ModelFormat {
     GLB,
     USDZ;
 
-    /** Распознаёт формат без учёта регистра; null, пустое и неизвестное значения дают пустой результат. */
+    /**
+     * Распознаёт формат без учёта регистра и без учёта пробелов по краям;
+     * null, пустое и неизвестное значения дают пустой результат.
+     */
     public static Optional<ModelFormat> parse(String raw) {
         if (raw == null) {
             return Optional.empty();
         }
-        String normalized = raw.toUpperCase(Locale.ROOT);
+        String normalized = raw.strip().toUpperCase(Locale.ROOT);
         for (ModelFormat format : values()) {
             if (format.name().equals(normalized)) {
                 return Optional.of(format);

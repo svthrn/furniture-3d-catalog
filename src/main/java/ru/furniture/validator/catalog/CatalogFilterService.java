@@ -27,6 +27,11 @@ public final class CatalogFilterService {
     }
 
     public List<Product> filter(List<Product> catalog, CatalogFilterCriteria criteria) {
+        Objects.requireNonNull(catalog, "catalog");
+        Objects.requireNonNull(criteria, "criteria");
+        for (Product item : catalog) {
+            Objects.requireNonNull(item, "catalog содержит null-элемент");
+        }
         String platform = blankToNull(criteria.platformReadiness());
         if (platform != null && !validator.hasProfile(platform)) {
             throw new IllegalArgumentException("Неизвестный профиль площадки: '" + platform + "'");

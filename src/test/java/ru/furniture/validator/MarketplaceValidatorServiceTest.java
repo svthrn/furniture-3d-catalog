@@ -77,8 +77,9 @@ class MarketplaceValidatorServiceTest {
     }
 
     @Test
-    void negativeBooleanAndFractionalSizesAreNotPassed() {
-        for (Object bad : new Object[] {-1, -1L, true, 10.5, "1000"}) {
+    void negativeAndMissingSizesAreNotPassed() {
+        // Размер строго Long: логические, дробные и строковые значения отсеиваются раньше (RawSizeParser).
+        for (Long bad : new Long[] {-1L, Long.MIN_VALUE, null}) {
             Model3D model = TestData.model("X", ModelFile.of("a.glb", "GLB", bad, TestData.validGlb()));
             ValidationReport report = service.validate(model, "own_web_store");
             assertEquals(ValidationStatus.FAILED, report.status(), "размер " + bad);

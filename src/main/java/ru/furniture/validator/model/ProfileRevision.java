@@ -1,14 +1,16 @@
 package ru.furniture.validator.model;
 
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Неизменяемая редакция требований площадки (profile_revisions + profile_required_formats).
  * Протокол проверки ссылается на конкретную редакцию, а не на «текущий» профиль.
  *
- * <p>{@code strictGlbVersion} хранится для согласованности с моделью данных; как и в процедурном
- * прототипе, алгоритм 1 проверяет версию glTF 2 константой.
+ * <p>{@code strictGlbVersion} — ожидаемая версия glTF в заголовке GLB; её передаёт в алгоритм 1
+ * {@code GlbContentAndHeaderRule}. {@code validFrom}/{@code validTo} — включительные границы
+ * действия редакции; null означает «без ограничения».
  */
 public record ProfileRevision(
         Long id,
@@ -24,5 +26,12 @@ public record ProfileRevision(
 
     public ProfileRevision {
         requiredFormats = requiredFormats == null ? Set.of() : Set.copyOf(requiredFormats);
+    }
+
+    /** Действует ли редакция на дату: validFrom &lt;= date &lt;= validTo (границы включительные, null — открыта). */
+    public boolean isEffectiveOn(LocalDate date) {
+        Objects.requireNonNull(date, "date");
+        return (validFrom == null || !date.isBefore(validFrom))
+                && (validTo == null || !date.isAfter(validTo));
     }
 }

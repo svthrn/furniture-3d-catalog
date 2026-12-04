@@ -1,6 +1,7 @@
 package ru.furniture.validator.demo;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -37,7 +38,7 @@ public final class DemoRunner {
                 t11.valid(), t11.magic(), t11.version());
 
         byte[] badMagic = valid.clone();
-        System.arraycopy("BADF".getBytes(), 0, badMagic, 0, 4);
+        System.arraycopy("BADF".getBytes(StandardCharsets.US_ASCII), 0, badMagic, 0, 4);
         GlbHeaderResult t12 = headerValidator.validate(badMagic);
         System.out.printf("[ТЕСТ 1.2] Ошибка magic: is_valid=%s, ошибки=%s%n", t12.valid(), t12.errors());
 
