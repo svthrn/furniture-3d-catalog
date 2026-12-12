@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import mimetypes
+import os
 import sys
 from html import escape
 from pathlib import Path
@@ -24,6 +26,7 @@ from typing import Optional
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -40,18 +43,28 @@ import validator_client  # noqa: E402
 # Пути
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = BASE_DIR.parent
-STORAGE_MODELS_DIR = PROJECT_ROOT / "storage" / "models"
+STORAGE_MODELS_DIR = Path(os.environ.get("STORAGE_MODELS_DIR", PROJECT_ROOT / "storage" / "models"))
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 STORAGE_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+mimetypes.add_type("model/gltf-binary", ".glb")
+mimetypes.add_type("model/vnd.usdz+zip", ".usdz")
 
 # ---------------------------------------------------------------------------
 # Приложение
 # ---------------------------------------------------------------------------
 app = FastAPI(title="3D-каталог мебели", description="Каталог мебели с 3D/AR-просмотром")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-app.mount("/storage/models", StaticFiles(directory=str(STORAGE_MODELS_DIR)), name="models")
+app.mount(
+    "/storage/models",
+    CORSMiddleware(
+        StaticFiles(directory=str(STORAGE_MODELS_DIR)),
+        allow_origins=["*"],
+        allow_methods=["GET", "HEAD"],
+    ),
+    name="models",
+)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -137,7 +150,7 @@ def build_embed_code(model: dict, base_url: str = "") -> str:
         return "<!-- Для встраивания в браузер требуется GLB -->"
 
     src = escape(base_url + web_path(model["id"], glb["file_name"]), quote=True)
-    alt = escape(f"{model['product']['name']} ? {model['variant']['sku']}", quote=True)
+    alt = escape(f"{model['product']['name']} ({model['variant']['sku']})", quote=True)
 
     lines = []
     if base_url:
@@ -520,7 +533,7 @@ def download_model_file(model_id: int, fmt: str):
             status_code=404,
             detail=(
                 "Файл модели отсутствует на диске. "
-                "Запустите web_app/generate_sample_models.py или загрузите файлы заново."
+                "Восстановите файл из Git LFS или загрузите новую версию модели."
             ),
         )
 

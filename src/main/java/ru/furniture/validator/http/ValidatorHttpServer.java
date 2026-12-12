@@ -64,6 +64,11 @@ public final class ValidatorHttpServer implements AutoCloseable {
         this.service = MarketplaceValidatorService.forRealFiles();
         this.mapper = new ValidationRequestMapper();
         this.json = mapper.jsonMapper();
+        // A Base64 file occupies one JSON string. The HTTP body limit already bounds it.
+        var factory = this.json.getFactory();
+        factory.setStreamReadConstraints(factory.streamReadConstraints().rebuild()
+                .maxStringLength((int) Math.min(maxBodyBytes, Integer.MAX_VALUE))
+                .build());
         this.executor = Executors.newCachedThreadPool();
     }
 

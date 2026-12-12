@@ -14,8 +14,8 @@
      результат в консоль.
 
 Параметры подключения берутся из переменных окружения (значения по умолчанию):
-  PGHOST=localhost  PGPORT=5432  PGDATABASE=furniture_catalog
-  PGUSER=postgres   PGPASSWORD=postgres
+  DB_HOST=localhost  DB_PORT=5433  DB_NAME=furniture_catalog
+  DB_USER=postgres   DB_PASSWORD=postgres
 
 Пример запуска:
   python db/verify_db.py
@@ -39,11 +39,11 @@ except (AttributeError, ValueError):
 
 EXPECTED_TABLE_COUNT = 11
 
-DB_HOST = os.environ.get("PGHOST", "localhost")
+DB_HOST = os.environ.get("DB_HOST", os.environ.get("PGHOST", "localhost"))
 DB_PORT = int(os.getenv("DB_PORT", 5433))
-DB_NAME = os.environ.get("PGDATABASE", "furniture_catalog")
-DB_USER = os.environ.get("PGUSER", "postgres")
-DB_PASSWORD = os.environ.get("PGPASSWORD", "postgres")
+DB_NAME = os.environ.get("DB_NAME", os.environ.get("PGDATABASE", "furniture_catalog"))
+DB_USER = os.environ.get("DB_USER", os.environ.get("PGUSER", "postgres"))
+DB_PASSWORD = os.environ.get("DB_PASSWORD", os.environ.get("PGPASSWORD", "postgres"))
 
 # Подсчёт базовых таблиц в схеме public.
 TABLE_COUNT_SQL = (

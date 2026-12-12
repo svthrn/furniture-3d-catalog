@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Генерация тестовых 3D-моделей в каталоге ``storage/models``.
+"""Генерация синтетических файлов в каталоге ``local_storage/sample_models``.
 
 Скрипт гарантирует наличие файлов (идемпотентно, при каждом запуске
 перезаписывает):
@@ -11,9 +11,7 @@
 * ``dummy_sample.usdz`` — заглушка USDZ (неархивированный zip, как того
   требует формат USDZ).
 
-Дополнительно файлы дублируются в каталоги ``model_1`` и ``model_5``, чтобы
-демонстрационные данные из ``db/seed.sql`` (версии 1 и 2 кресла «Осло») были
-полностью функциональны: 3D-просмотр, скачивание и генерация кода встраивания.
+Файлы предназначены для тестирования правил проверки и ручной загрузки.
 
 Запуск:  python web_app/generate_sample_models.py
 """
@@ -29,7 +27,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
-STORAGE_DIR = PROJECT_ROOT / "storage" / "models"
+STORAGE_DIR = PROJECT_ROOT / "local_storage" / "sample_models"
 
 # Константы формата GLB (ISO/IEC 12113:2022).
 GLB_MAGIC = b"glTF"
@@ -68,7 +66,7 @@ def make_dummy_usdz() -> bytes:
     ).encode("utf-8")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
-        archive.writestr("dummy.usda", payload)
+        archive.writestr(zipfile.ZipInfo("dummy.usda"), payload)
     return buffer.getvalue()
 
 
@@ -91,16 +89,10 @@ def main() -> int:
     broken = make_broken_glb()
     usdz = make_dummy_usdz()
 
-    # Явно требуемые файлы в storage/models/.
     targets = [
         (STORAGE_DIR / "chair_oslo_v1.glb", valid),
         (STORAGE_DIR / "chair_oslo_v2_broken.glb", broken),
         (STORAGE_DIR / "dummy_sample.usdz", usdz),
-        # Дубли для демонстрационных данных db/seed.sql.
-        (STORAGE_DIR / "model_1" / "chair.glb", valid),
-        (STORAGE_DIR / "model_1" / "chair.usdz", usdz),
-        (STORAGE_DIR / "model_5" / "chair.glb", broken),
-        (STORAGE_DIR / "model_5" / "chair.usdz", usdz),
     ]
 
     print("=" * 74)

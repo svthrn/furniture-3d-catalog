@@ -223,7 +223,7 @@ body { background: #f6f3ec; color: #242722; font-family: "Segoe UI", sans-serif;
 .furniture-photo { display: block; aspect-ratio: 1; background: #ece8df; background-repeat: no-repeat; }
 .furniture-photo--1, .furniture-photo--2, .furniture-photo--3 { background-image: url('../img/furniture-studio.png'); background-size: 200% 200%; }
 .furniture-photo--1 { background-position: left top; }
-.furniture-photo--2 { background-position: right top; }
+.furniture-photo--2 { background: #f4f5f7 url('../img/sofa-nordic.jpg') center / cover no-repeat; }
 .furniture-photo--3 { background-position: left bottom; }
 .furniture-photo--beige { background-position: right bottom; }
 .shop-card__body { padding: 18px; display: flex; flex-direction: column; flex: 1; }

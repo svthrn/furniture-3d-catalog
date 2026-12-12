@@ -104,6 +104,7 @@ git checkout feat/stage5-system
 ### Шаг 2. Запуск СУБД PostgreSQL 16
 
 ```bash
+python -m pip install -r web_app/requirements.txt
 docker compose up -d
 python db/verify_db.py
 ```
@@ -126,10 +127,16 @@ java -jar target/java-validator-1.0.0.jar  # запуск на 127.0.0.1:8081
 * `GET /health` — проверка доступности;
 * `POST /api/validate` — проверка модели (`ValidationRequestDto` → `ValidationResponseDto`).
 
+В PowerShell проверьте, что `mvn -v` использует JDK 21. Если команда `java`
+открывает другую версию, запустите JAR через `JAVA_HOME`, настроенный на JDK 21.
+
+```powershell
+& "$env:JAVA_HOME\bin\java.exe" -jar target/java-validator-1.0.0.jar
+```
+
 ### Шаг 4. Запуск веб-приложения каталога
 
 ```bash
-python -m pip install -r web_app/requirements.txt
 python -m uvicorn web_app.main:app --port 8000
 ```
 
@@ -143,7 +150,50 @@ python -m uvicorn web_app.main:app --port 8000
 | JUnit 5 | `mvn test` | ООП-валидатор, фильтр каталога, HTTP-контракт |
 | pytest | `python -m pytest web_app/test_web_app.py -v` | Интеграция веб-приложения с БД и шаблонами |
 | unittest | `python -m unittest discover -s tests -p "test_procedural_validator.py" -v` | Процедурный прототип Алгоритмов 1–3 |
-| Сквозной прогон | `python scripts/run_all_tests.py` | Все блоки: БД, unittest, pytest, health Java-валидатора |
+| Сводная проверка | `python scripts/run_all_tests.py` | БД, unittest, pytest и доступность Java-валидатора |
+| Сквозные сценарии | `python -m pytest web_app/test_stage5_e2e.py -v` | HTTP-запросы к FastAPI, вызов Java и записи PostgreSQL |
+
+### Изолированный сквозной прогон
+
+Пример для PowerShell. Сначала подготовьте отдельный контейнер PostgreSQL и
+копию каталога моделей. Используйте новый каталог файлов для каждого чистого прогона.
+
+```powershell
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '55433'
+$env:DB_NAME = 'furniture_stage5_test'
+$env:DB_CONTAINER_NAME = 'furniture_stage5_test_pg'
+docker compose -p furniture-stage5-test up -d --wait
+python db/verify_db.py
+
+$trial = New-Item -ItemType Directory -Path ("local_storage/e2e-" + (Get-Date -Format yyyyMMdd-HHmmss))
+Copy-Item -LiteralPath storage/models -Destination $trial.FullName -Recurse
+$env:STORAGE_MODELS_DIR = Join-Path $trial.FullName 'models'
+$env:VALIDATOR_URL = 'http://127.0.0.1:58081/api/validate'
+$env:E2E_BASE_URL = 'http://127.0.0.1:58000'
+$validator = Start-Process -FilePath "$env:JAVA_HOME\bin\java.exe" -ArgumentList '-jar','target/java-validator-1.0.0.jar','58081' -PassThru -WindowStyle Hidden
+$web = Start-Process -FilePath (Get-Command python).Source -ArgumentList '-m','uvicorn','web_app.main:app','--port','58000' -PassThru -WindowStyle Hidden
+# После запуска обоих сервисов выполните проверки.
+python -m pytest web_app/test_web_app.py web_app/test_stage5_e2e.py -v
+Stop-Process -Id $web.Id,$validator.Id
+docker compose -p furniture-stage5-test down
+```
+
+Сценарии записывают новые версии и протоколы в тестовый том. Для повторной
+инициализации с исходным seed используйте новый проект Compose либо удалите
+только выделенный тестовый том после завершения работы.
+
+Синтетические GLB и USDZ можно сгенерировать командой
+`python web_app/generate_sample_models.py`. Она пишет в
+`local_storage/sample_models`. Демонстрационный SKU `SOFA-NR-02-BLUE` связан
+с GLB, USDZ и превью одной модели. Актуальная версия в реестре означает
+последнюю загруженную версию SKU. Её техническая проверка и решение площадки
+отображаются отдельно.
+
+3D-модель [Sofa](https://sketchfab.com/3d-models/sofa-03550a3529c24611a12aa158747374e0)
+создана [katjagricishina](https://sketchfab.com/katjagricishina) и распространяется
+по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Из GLB экспортирован USDZ для Apple Quick Look и получено изображение для карточки.
 
 Скрипт `scripts/run_all_tests.py` печатает сводную таблицу со статусом каждого
 блока и общим числом пройденных проверок (фрагмент реального вывода):
@@ -185,8 +235,11 @@ python -m uvicorn web_app.main:app --port 8000
 | `DB_NAME` | `furniture_catalog` | Имя базы данных |
 | `DB_USER` | `postgres` | Пользователь БД |
 | `DB_PASSWORD` | `postgres` | Пароль БД |
+| `DB_CONTAINER_NAME` | `furniture_catalog_postgres` | Имя контейнера Compose |
+| `STORAGE_MODELS_DIR` | `storage/models` | Каталог чтения и загрузки файлов моделей |
 | `VALIDATOR_URL` | `http://127.0.0.1:8081/api/validate` | Адрес API Java-валидатора |
 | `VALIDATOR_TIMEOUT` | `60` | Таймаут запроса к валидатору, с |
+| `E2E_BASE_URL` | — | Адрес запущенного тестового FastAPI для сквозных сценариев |
 
 ## Границы проекта
 

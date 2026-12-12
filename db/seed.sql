@@ -67,7 +67,8 @@ OVERRIDING SYSTEM VALUE VALUES
     (2, 1, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
     (3, 5, 'chair.glb', 'GLB', 48, '81a3775431c4fd27f995fca56cf0e92f24d3ea53839078a542ecf95c4a2d12be'),
     (4, 5, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
-    (5, 3, 'sofa.glb', 'GLB', 3566264, 'f2ff059c0037f8c72059611128605d00a2befedae69379486de8c9533f252c8f');
+    (5, 3, 'sofa.glb', 'GLB', 3566264, 'f2ff059c0037f8c72059611128605d00a2befedae69379486de8c9533f252c8f'),
+    (6, 3, 'sofa.usdz', 'USDZ', 5260104, '2d952e0dc4a61dfcf9b5fa9470f9f9fa776c3e6dc9303072bc146936b4a3fc01');
 
 -- -----------------------------------------------------------------------------
 -- Площадки

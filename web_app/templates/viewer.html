@@ -5,7 +5,7 @@
 {% block content %}
 <nav class="breadcrumbs">
     <a href="/">Витрина</a> <span>/</span>
-    <a href="/products/{{ model.product.id }}">{{ model.product.name }}</a> <span>/</span>
+    <a href="/products/{{ model.product.id }}?variant={{ model.variant_id }}">{{ model.product.name }}</a> <span>/</span>
     <span>Версия {{ model.version }}</span>
 </nav>
 
@@ -13,10 +13,10 @@
     <div>
         <h1>{{ model.product.name }}</h1>
         <p class="muted">{{ model.variant.sku }} · версия {{ model.version }} ·
-            <span class="badge badge--{{ model.overall_status|lower }}">{{ model.overall_status }}</span></p>
+            <span class="badge badge--{{ model.overall_status|lower }}">{{ status_name(model.overall_status) }}</span></p>
     </div>
     <div class="viewer-head__tools">
-        <a class="btn btn--ghost" href="/products/{{ model.product.id }}">← Вернуться к товару</a>
+        <a class="btn btn--ghost" href="/products/{{ model.product.id }}?variant={{ model.variant_id }}">← Вернуться к товару</a>
     </div>
 </section>
 
