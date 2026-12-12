@@ -14,7 +14,7 @@
     </div>
 
     <div class="model-card__tools">
-        <a class="btn btn--primary btn--sm" href="/models/{{ model.id }}/viewer">3D/AR-просмотр + код встраивания</a>
+        <a class="btn btn--primary btn--sm" href="/models/{{ model.id }}/viewer">Открыть просмотр модели</a>
     </div>
 
     <div class="action-grid">
@@ -30,14 +30,14 @@
         </form>
 
         <form class="action-block" method="post" action="/models/{{ model.id }}/approve">
-            <h4>Ручное утверждение (шаг 5б)</h4>
-            <p class="muted small">Доступно только при статусе последней проверки PASSED.</p>
-            <button class="btn btn--ok btn--sm" type="submit">Утвердить соответствие товару</button>
+            <h4>Подтверждение соответствия товару</h4>
+            <p class="muted small">После успешной проверки подтвердите соответствие товару.</p>
+            <button class="btn btn--ok btn--sm" type="submit" {% if not model.last_report or model.last_report.validation_status != "PASSED" or model.overall_status in ("VALIDATED", "PUBLISHED") %}disabled{% endif %}>Утвердить модель</button>
         </form>
     </div>
 
     <form class="action-block action-block--wide" method="post" action="/models/{{ model.id }}/submit">
-        <h4>Модерация площадки</h4>
+        <h4>Результат модерации</h4>
         <div class="submit-grid">
             <label class="field">
                 <span>Площадка</span>
@@ -48,23 +48,24 @@
             <label class="field">
                 <span>Результат</span>
                 <select name="result">
-                    <option value="ACCEPTED">ACCEPTED (принять)</option>
-                    <option value="REJECTED">REJECTED (отклонить)</option>
+                    <option value="ACCEPTED">Принято площадкой</option>
+                    <option value="REJECTED">Отклонено площадкой</option>
                 </select>
             </label>
             <label class="field">
                 <span>Причина отказа</span>
-                <input type="text" name="rejection_reason" placeholder="Заполняется при REJECTED">
+                <input type="text" name="rejection_reason" placeholder="Обязательна при отказе">
             </label>
         </div>
-        <button class="btn btn--primary btn--sm" type="submit">Зафиксировать отправку</button>
+        <button class="btn btn--primary btn--sm" type="submit" {% if model.overall_status == "DRAFT" %}disabled{% endif %}>Сохранить результат</button>
     </form>
 
     {% set report = model.last_report %}
-    <h4>Последний протокол валидации</h4>
+    <details {% if report and report.validation_status != "PASSED" %}open{% endif %}>
+    <summary>Последний протокол проверки</summary>
     {% if report %}
         <p class="report-summary">
-            <span class="badge badge--{{ report.validation_status|lower }}">{{ report.validation_status }}</span>
+            <span class="badge badge--{{ report.validation_status|lower }}">{{ status_name(report.validation_status) }}</span>
             {% if report.profile_name %}<span class="muted small">{{ report.profile_name }} · ред. {{ report.revision_no }}</span>{% endif %}
             {% if report.first_failure_rule %}<span class="muted small">Первое проваленное правило: <strong>{{ report.first_failure_rule }}</strong></span>{% endif %}
         </p>
@@ -89,7 +90,8 @@
         <p class="muted small">Проверка не запускалась.</p>
     {% endif %}
 
-    <h4>История отправок на площадки</h4>
+    </details>
+    <details><summary>История результатов модерации</summary>
     {% if model.submissions %}
     <div class="table-wrap">
         <table class="table">
@@ -100,7 +102,7 @@
                 {% for sub in model.submissions %}
                 <tr class="{% if sub.result == 'REJECTED' %}row--fail{% endif %}">
                     <td>{{ sub.profile_name }}</td>
-                    <td><span class="badge badge--{{ sub.result|lower }}">{{ sub.result }}</span></td>
+                    <td><span class="badge badge--{{ sub.result|lower }}">{{ status_name(sub.result) }}</span></td>
                     <td>{{ sub.rejection_reason or '—' }}</td>
                     <td class="muted small">{{ sub.submitted_at.strftime('%d.%m.%Y %H:%M') if sub.submitted_at else '—' }}</td>
                 </tr>
@@ -111,4 +113,5 @@
     {% else %}
     <p class="muted small">Отправок не было.</p>
     {% endif %}
+    </details>
 </div>

@@ -63,10 +63,11 @@ OVERRIDING SYSTEM VALUE VALUES
 -- -----------------------------------------------------------------------------
 INSERT INTO model_files (id, model_id, file_name, format, file_size_bytes, sha256)
 OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 'chair.glb',  'GLB',  48,   'd52ea15ab28b6a8dbc5a7623dd23c044eaa0f6460322c22030cc6b976e365637'),
-    (2, 1, 'chair.usdz', 'USDZ', 1000, 'bbf916a6bb9b50825cc88ed9b1b075f8c46c2425092ae15c8acd0d8dd41693e4'),
-    (3, 5, 'chair.glb',  'GLB',  48,   '81a3775431c4fd27f995fca56cf0e92f24d3ea53839078a542ecf95c4a2d12be'),
-    (4, 5, 'chair.usdz', 'USDZ', 1000, 'b9cbf11cc0a5fa8d00852cb22eb1781ccaf0332e3a7d871235b00f428b1024c7');
+    (1, 1, 'chair.glb', 'GLB', 48, 'd52ea15ab28b6a8dbc5a7623dd23c044eaa0f6460322c22030cc6b976e365637'),
+    (2, 1, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
+    (3, 5, 'chair.glb', 'GLB', 48, '81a3775431c4fd27f995fca56cf0e92f24d3ea53839078a542ecf95c4a2d12be'),
+    (4, 5, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
+    (5, 3, 'sofa.glb', 'GLB', 3566264, 'f2ff059c0037f8c72059611128605d00a2befedae69379486de8c9533f252c8f');
 
 -- -----------------------------------------------------------------------------
 -- Площадки

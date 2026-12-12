@@ -94,10 +94,10 @@ furniture-3d-catalog/
 ```bash
 git clone https://github.com/svthrn/furniture-3d-catalog.git
 cd furniture-3d-catalog
-git checkout main
+git checkout feat/stage5-system
 ```
 
-Релизная ветка — `main`. 3D-модели хранятся через Git LFS: если файлы не
+Рабочая ветка веб-системы — `feat/stage5-system`. Для демонстрации используйте свежую тестовую БД с актуальным seed. 3D-модели хранятся через Git LFS: если файлы не
 подтянулись автоматически, выполните `git lfs install` и `git lfs pull`, чтобы
 получить содержимое `storage/models/`.
 
@@ -130,7 +130,6 @@ java -jar target/java-validator-1.0.0.jar  # запуск на 127.0.0.1:8081
 
 ```bash
 python -m pip install -r web_app/requirements.txt
-python web_app/generate_sample_models.py
 python -m uvicorn web_app.main:app --port 8000
 ```
 

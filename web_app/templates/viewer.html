@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}3D-просмотр — {{ model.product.name }}{% endblock %}
 
+{% block scripts %}<script type="module" src="{{ viewer_script }}"></script>{% endblock %}
 {% block content %}
 <nav class="breadcrumbs">
     <a href="/">Витрина</a> <span>/</span>
@@ -37,7 +38,7 @@
         <div class="viewer-fallback" slot="poster">3D-модель недоступна в браузере</div>
     </model-viewer>
     {% else %}
-    <div class="empty"><p>У этой версии модели нет файлов GLB/USDZ для просмотра.</p></div>
+    <div class="empty"><p>Для просмотра в браузере требуется GLB. Если доступен USDZ, его можно скачать ниже.</p></div>
     {% endif %}
 
     <div class="viewer-files">
@@ -51,11 +52,9 @@
 </section>
 
 <section class="card embed-block">
-    <h2>Операция 5. Код для встраивания</h2>
+    <h2>Код для встраивания</h2>
     <p class="muted small">
-        Готовый HTML-тег <code>&lt;model-viewer&gt;</code> с реальными путями к файлам этой
-        версии модели. Скопируйте его в свой интернет-магазин — 3D/AR-просмотр заработает
-        без дополнительных библиотек.
+        Вставьте код на страницу, у которой есть доступ к файлам модели по указанным адресам.
     </p>
     <textarea id="embed-code" class="embed-code" rows="14" readonly>{{ embed_code }}</textarea>
     <button class="btn btn--primary btn--sm" type="button" id="copy-embed">Скопировать код</button>
@@ -68,8 +67,11 @@
         if (btn && area) {
             btn.addEventListener('click', function () {
                 area.select();
-                if (navigator.clipboard) { navigator.clipboard.writeText(area.value); }
-                btn.textContent = 'Скопировано';
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(area.value).then(function () {
+                        btn.textContent = 'Скопировано';
+                    }).catch(function () { btn.textContent = 'Скопируйте выделенный код'; });
+                } else { btn.textContent = 'Скопируйте выделенный код'; }
             });
         }
     })();

@@ -18,9 +18,10 @@
 from __future__ import annotations
 
 import sys
+from html import escape
 from pathlib import Path
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -60,6 +61,8 @@ PLATFORM_CHOICES = [
     {"code": "yandex_market", "name": "Яндекс Маркет"},
     {"code": "own_web_store", "name": "Собственный интернет-магазин"},
 ]
+
+MODEL_VIEWER_SCRIPT = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"
 
 ALLOWED_EXTENSIONS = {".glb": "GLB", ".usdz": "USDZ"}
 
@@ -121,7 +124,7 @@ def _find_file(files: list, fmt: str) -> Optional[dict]:
     return None
 
 
-def build_embed_code(model: dict) -> str:
+def build_embed_code(model: dict, base_url: str = "") -> str:
     """Операция 5: генерация готового HTML-кода тега ``<model-viewer>``.
 
     Используются реальные веб-пути к файлам версии модели; ``ios-src`` (USDZ)
@@ -130,17 +133,19 @@ def build_embed_code(model: dict) -> str:
     files = model.get("files") or []
     glb = _find_file(files, "GLB")
     usdz = _find_file(files, "USDZ")
-    if not glb and not usdz:
-        return "<!-- У версии модели нет файлов GLB/USDZ для встраивания -->"
+    if not glb:
+        return "<!-- Для встраивания в браузер требуется GLB -->"
 
-    primary = glb or usdz
-    src = web_path(model["id"], primary["file_name"])
-    alt = f"{model['product']['name']} — {model['variant']['sku']}"
+    src = escape(base_url + web_path(model["id"], glb["file_name"]), quote=True)
+    alt = escape(f"{model['product']['name']} ? {model['variant']['sku']}", quote=True)
 
-    lines = ["<model-viewer"]
-    lines.append(f'  src="{src}"')
-    if glb and usdz:
-        lines.append(f'  ios-src="{web_path(model["id"], usdz["file_name"])}"')
+    lines = []
+    if base_url:
+        lines.append('<script type="module" src="' + MODEL_VIEWER_SCRIPT + '"></script>')
+    lines.extend(["<model-viewer", f'  src="{src}"'])
+    if usdz:
+        ios_src = escape(base_url + web_path(model["id"], usdz["file_name"]), quote=True)
+        lines.append(f'  ios-src="{ios_src}"')
     lines.append(f'  alt="{alt}"')
     lines.append("  camera-controls")
     lines.append("  auto-rotate")
@@ -153,6 +158,28 @@ def build_embed_code(model: dict) -> str:
     return "\n".join(lines)
 
 
+def color_name(variant: dict) -> str:
+    colors = {"GREY": "Серый", "BEIGE": "Бежевый", "BLUE": "Синий", "OAK": "Дуб"}
+    return colors.get(variant["sku"].rsplit("-", 1)[-1], variant["sku"])
+
+
+_STATUS_NAMES = {
+    "DRAFT": "Черновик", "VALIDATED": "Утверждена", "PUBLISHED": "Опубликована",
+    "REJECTED": "Отклонена", "PASSED": "Проверка пройдена",
+    "FAILED": "Проверка не пройдена", "ERROR": "Ошибка проверки", "ACCEPTED": "Принято",
+}
+
+
+def status_name(status: str) -> str:
+    return _STATUS_NAMES.get(status, status)
+
+
+def management_url(product_id: int, variant_id: int, model_id: int, message: str) -> str:
+    query = urlencode({"variant": variant_id, "manage": "true", "model": model_id, "msg": message})
+    return f"/products/{product_id}?{query}#models"
+
+
+templates.env.globals.update(color_name=color_name, status_name=status_name)
 templates.env.globals["format_price"] = format_price
 templates.env.globals["format_dims"] = format_dims
 
@@ -204,17 +231,27 @@ def index(
 # Страница товара
 # ---------------------------------------------------------------------------
 @app.get("/products/{product_id}", response_class=HTMLResponse)
-def product_detail(request: Request, product_id: int, msg: str = ""):
+def product_detail(
+    request: Request, product_id: int, msg: str = "",
+    variant: Optional[int] = None, manage: bool = False, model: Optional[int] = None,
+):
     """Карточка товара: SKU-варианты, версии моделей, протоколы, модерация."""
     product = db.get_product_details(product_id)
     if product is None:
         raise HTTPException(status_code=404, detail="Товар не найден")
 
+    selected = next(
+        (item for item in product["variants"] if item["id"] == variant),
+        next(iter(product["variants"]), None),
+    )
     return templates.TemplateResponse(
         request,
         "product_detail.html",
         {
             "product": product,
+            "selected": selected,
+            "managing": manage,
+            "focus_model": model,
             "platforms": PLATFORM_CHOICES,
             "message": msg,
         },
@@ -234,14 +271,15 @@ def model_viewer(request: Request, model_id: int):
     files = model["files"]
     glb = _find_file(files, "GLB")
     usdz = _find_file(files, "USDZ")
-    embed_code = build_embed_code(model)
+    embed_code = build_embed_code(model, str(request.base_url).rstrip("/"))
 
     context = {
         "model": model,
+        "viewer_script": MODEL_VIEWER_SCRIPT,
         "glb": glb,
         "usdz": usdz,
         "embed_code": embed_code,
-        "primary_src": web_path(model["id"], (glb or usdz)["file_name"]) if (glb or usdz) else None,
+        "primary_src": web_path(model["id"], glb["file_name"]) if glb else None,
         "ios_src": web_path(model["id"], usdz["file_name"]) if usdz else None,
         "alt_text": f"{model['product']['name']} — {model['variant']['sku']}",
     }
@@ -307,7 +345,7 @@ async def upload_variant(
 
     message = f"Загружена версия {version} модели (id={model_id})."
     return RedirectResponse(
-        url=f"/products/{variant['product_id']}?msg={quote(message)}",
+        url=management_url(variant["product_id"], variant_id, model_id, message),
         status_code=303,
     )
 
@@ -383,9 +421,9 @@ def validate_model(model_id: int, profile_code: str = Form(...)):
     )
 
     verdict = result.get("status", "ERROR")
-    message = f"Протокол №{report_id}: {verdict} ({profile['name']})."
+    message = f"Протокол №{report_id}: {status_name(verdict)} ({profile['name']})."
     return RedirectResponse(
-        url=f"/products/{model['product']['id']}?msg={quote(message)}",
+        url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
     )
 
@@ -410,10 +448,11 @@ def approve_model(model_id: int):
             ),
         )
 
-    db.update_model_status(model_id, "VALIDATED")
+    if model["overall_status"] != "PUBLISHED":
+        db.update_model_status(model_id, "VALIDATED")
     message = f"Модель id={model_id} утверждена вручную (VALIDATED)."
     return RedirectResponse(
-        url=f"/products/{model['product']['id']}?msg={quote(message)}",
+        url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
     )
 
@@ -446,7 +485,7 @@ def submit_model(
 
     message = f"Отправка на '{profile_code}' зафиксирована: {result}. Статус модели: {new_status}."
     return RedirectResponse(
-        url=f"/products/{model['product']['id']}?msg={quote(message)}",
+        url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
     )
 

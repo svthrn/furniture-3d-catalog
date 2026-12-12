@@ -182,3 +182,73 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
     .app-footer .container { flex-direction: column; }
     .filters__actions .btn { flex: 1 1 auto; }
 }
+/* Catalog and product pages */
+:root {
+    --bg: #f6f3ec;
+    --text: #242722;
+    --muted: #5f6459;
+    --accent: #345746;
+    --accent-hover: #264536;
+    --surface: #fffdfa;
+    --line: #d9d8cf;
+}
+body { background: #f6f3ec; color: #242722; font-family: "Segoe UI", sans-serif; }
+.container { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+.app-header { background: #f6f3ec; border-bottom: 1px solid #dbd9cf; }
+.app-header__inner { min-height: 74px; display: flex; justify-content: space-between; align-items: center; }
+.brand { color: #242722; font-family: Georgia, serif; font-size: 25px; font-weight: 700; letter-spacing: -.04em; }
+.brand span { color: #3b624e; }
+.nav-link { color: #345746; font-weight: 650; text-underline-offset: 5px; }
+.app-main { padding-block: 48px 72px; }
+.catalog-heading { margin-bottom: 30px; }
+.catalog-heading h1, .product-copy h1 { font-family: Georgia, serif; font-weight: 500; line-height: 1.04; letter-spacing: -.05em; }
+.catalog-heading h1 { font-size: clamp(46px, 7vw, 84px); margin: 0 0 14px; }
+.catalog-heading p, .muted { color: #5f6459; }
+.catalog-filters { display: grid; grid-template-columns: 2fr 1fr auto; gap: 14px; align-items: end;
+    background: #fffdfa; border: 1px solid #dbd9cf; border-radius: 18px; padding: 18px; }
+.field input, .field select { color: #242722; background: #fffdfa; border: 1px solid #d4d3c9; }
+.btn { border-radius: 9px; }
+.btn--primary { color: #fff; background: #345746; border-color: #345746; }
+.btn--primary:hover { color: #fff; background: #264536; border-color: #264536; }
+.btn--ghost { color: #345746; border-color: #d4d3c9; background: #fffdfa; }
+.more-filters { grid-column: 1/-1; }
+.more-filters summary, .model-workspace summary, .model-card summary, .model-card__body details summary {
+    color: #345746; font-weight: 650; cursor: pointer; padding-block: 8px;
+}
+.filter-details { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 14px; margin-top: 12px; }
+.results-bar { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 12px; }
+.results-bar p { margin: 0; color: #5f6459; }
+.product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.shop-card { display: flex; flex-direction: column; background: #fffdfa; border: 1px solid #dbd9cf; border-radius: 18px; overflow: hidden; }
+.furniture-photo { display: block; aspect-ratio: 1; background: #ece8df; background-repeat: no-repeat; }
+.furniture-photo--1, .furniture-photo--2, .furniture-photo--3 { background-image: url('../img/furniture-studio.png'); background-size: 200% 200%; }
+.furniture-photo--1 { background-position: left top; }
+.furniture-photo--2 { background-position: right top; }
+.furniture-photo--3 { background-position: left bottom; }
+.furniture-photo--beige { background-position: right bottom; }
+.shop-card__body { padding: 18px; display: flex; flex-direction: column; flex: 1; }
+.shop-card__body p { margin: 0; }
+.shop-card__body h2 { font-size: 19px; line-height: 1.24; margin: 6px 0; }
+.shop-card__body h2 a { color: #242722; }
+.shop-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 18px; margin-top: auto; }
+.product-overview { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: clamp(24px, 6vw, 78px); margin: 24px 0 34px; }
+.product-overview .furniture-photo { border: 1px solid #dbd9cf; border-radius: 18px; }
+.product-copy h1 { font-size: clamp(36px, 5vw, 64px); margin: 10px 0 20px; }
+.product-price { font-size: 27px; font-weight: 680; }
+.variant-links { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 20px 12px; }
+.variant-links a { display: inline-flex; align-items: center; gap: 8px; }
+.model-workspace { background: #fffdfa; }
+.model-workspace > summary { font-size: 19px; }
+.model-workspace .model-card > summary { padding: 13px; }
+.model-workspace .upload-block { margin-block: 14px; }
+:focus-visible { outline: 2px solid #345746; outline-offset: 4px; }
+@media (max-width: 740px) {
+    .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .product-overview { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+    .container { width: calc(100% - 32px); }
+    .app-main { padding-top: 32px; }
+    .catalog-filters, .filter-details, .product-grid { grid-template-columns: 1fr; }
+    .catalog-filters .btn { width: 100%; }
+}

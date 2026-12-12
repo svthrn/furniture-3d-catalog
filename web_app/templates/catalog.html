@@ -1,99 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Витрина каталога — 3D-каталог мебели{% endblock %}
-
 {% block content %}
-<section class="hero">
-    <h1>Витрина мебели с 3D/AR-просмотром</h1>
-    <p class="muted">Фильтруйте каталог по категории, цене и готовности модели к площадке.</p>
-</section>
-
-<form class="filters card" method="get" action="/">
-    <div class="filters__grid">
-        <label class="field">
-            <span>Поиск</span>
-            <input type="text" name="search" value="{{ filters.search }}" placeholder="Название или SKU">
-        </label>
-        <label class="field">
-            <span>Категория</span>
-            <select name="category">
-                <option value="">Все категории</option>
-                {% for c in categories %}
-                <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label class="field">
-            <span>Цена от</span>
-            <input type="number" min="0" step="1" name="min_price" value="{{ filters.min_price }}" placeholder="0">
-        </label>
-        <label class="field">
-            <span>Цена до</span>
-            <input type="number" min="0" step="1" name="max_price" value="{{ filters.max_price }}" placeholder="50000">
-        </label>
-        <label class="field">
-            <span>Готовность к площадке</span>
-            <select name="platform_readiness">
-                <option value="">Любая</option>
-                {% for p in platforms %}
-                <option value="{{ p.code }}" {% if filters.platform_readiness == p.code %}selected{% endif %}>{{ p.name }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <div class="filters__actions">
-            <button class="btn btn--primary" type="submit">Применить</button>
-            <a class="btn btn--ghost" href="/">Сбросить</a>
+<header class="catalog-heading">
+    <h1>Каталог мебели</h1>
+    <p>Выберите модель, сравните габариты и рассмотрите мебель в 3D.</p>
+</header>
+<form class="catalog-filters" action="/" method="get">
+    <label class="field">
+        <span>Поиск</span>
+        <input type="search" name="search" value="{{ filters.search }}" placeholder="Название товара или артикул">
+    </label>
+    <label class="field">
+        <span>Категория</span>
+        <select name="category">
+            <option value="">Все категории</option>
+            {% for category in categories %}
+            <option value="{{ category.slug }}" {% if category.slug == filters.category %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button class="btn btn--primary" type="submit">Найти</button>
+    <details class="more-filters" {% if filters.min_price or filters.max_price or filters.platform_readiness %}open{% endif %}>
+        <summary>Дополнительные фильтры</summary>
+        <div class="filter-details">
+            <label class="field"><span>Цена от, ₽</span><input name="min_price" type="number" min="0" value="{{ filters.min_price }}"></label>
+            <label class="field"><span>Цена до, ₽</span><input name="max_price" type="number" min="0" value="{{ filters.max_price }}"></label>
+            <label class="field">
+                <span>Готовность к площадке</span>
+                <select name="platform_readiness">
+                    <option value="">Любая площадка</option>
+                    {% for platform in platforms %}
+                    <option value="{{ platform.code }}" {% if platform.code == filters.platform_readiness %}selected{% endif %}>{{ platform.name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
         </div>
-    </div>
+    </details>
 </form>
-
-<p class="results-count">Найдено товаров: <strong>{{ products|length }}</strong></p>
-
+<div class="results-bar">
+    <p>Найдено товаров: <strong>{{ products|length }}</strong></p>
+    {% if filters.search or filters.category or filters.min_price or filters.max_price or filters.platform_readiness %}
+    <a href="/">Сбросить фильтры</a>
+    {% endif %}
+</div>
 {% if products %}
 <div class="product-grid">
     {% for product in products %}
     {% set first = product.variants[0] %}
-    <article class="product-card card">
-        <a class="product-card__media" href="/products/{{ product.id }}">
-            <span class="swatch" style="background: {{ first.color_hex }}"></span>
-            <span class="product-card__cat">{{ product.category.name }}</span>
-        </a>
-        <div class="product-card__body">
-            <h2 class="product-card__title"><a href="/products/{{ product.id }}">{{ product.name }}</a></h2>
+    {% set prices = product.variants|map(attribute='price')|reject('none')|list %}
+    <article class="shop-card">
+        <a class="furniture-photo furniture-photo--{{ product.id }}{% if first.sku.endswith('-BEIGE') %} furniture-photo--beige{% endif %}" href="/products/{{ product.id }}?variant={{ first.id }}" aria-label="{{ product.name }}"></a>
+        <div class="shop-card__body">
+            <p class="muted small">{{ product.category.name }}</p>
+            <h2><a href="/products/{{ product.id }}?variant={{ first.id }}">{{ product.name }}</a></h2>
             <p class="muted small">{{ format_dims(product) }}</p>
-
-            <div class="badges">
-                {% for variant in product.variants %}
-                    {% set model = variant.model %}
-                    {% set has_glb = model and model.files | selectattr('format', 'equalto', 'GLB') | list | length > 0 %}
-                    {% set has_usdz = model and model.files | selectattr('format', 'equalto', 'USDZ') | list | length > 0 %}
-                    {% if has_glb %}<span class="badge badge--3d">3D</span>{% endif %}
-                    {% if has_usdz %}<span class="badge badge--ar">AR</span>{% endif %}
-                    {% if model %}
-                        <span class="badge badge--{{ model.overall_status|lower }}">{{ model.overall_status }}</span>
-                    {% endif %}
-                {% endfor %}
-            </div>
-
-            <div class="product-card__foot">
-                <ul class="variant-list">
-                    {% for variant in product.variants %}
-                    <li>
-                        <span class="variant-list__sku">{{ variant.sku }}</span>
-                        <span class="variant-list__price">{{ format_price(variant.price) }}</span>
-                    </li>
-                    {% endfor %}
-                </ul>
-
-                <a class="btn btn--primary btn--block" href="/products/{{ product.id }}">Открыть карточку</a>
+            <div class="shop-card__foot">
+                <strong>{{ 'от ' if prices and prices|min != prices|max }}{{ format_price(prices|min if prices else none) }}</strong>
+                <a class="btn btn--ghost" href="/products/{{ product.id }}?variant={{ first.id }}">К товару <span aria-hidden="true">↗</span></a>
             </div>
         </div>
     </article>
     {% endfor %}
 </div>
 {% else %}
-<div class="empty card">
-    <p>По заданным фильтрам товары не найдены.</p>
-    <a class="btn btn--ghost" href="/">Сбросить фильтры</a>
-</div>
+<div class="empty card"><p>По заданным фильтрам товары не найдены.</p><a href="/">Сбросить фильтры</a></div>
 {% endif %}
 {% endblock %}

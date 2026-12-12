@@ -157,27 +157,25 @@ JOIN product_variants AS v ON v.product_id = p.id
 LEFT JOIN models_3d   AS m ON m.variant_id = v.id AND m.is_current = TRUE
 """
 
-# Готовность к площадке: у текущей версии модели должен быть последний протокол
-# валидации именно этой площадки со статусом PASSED.
+# В выдаче учитывается последний протокол по действующей редакции площадки.
 _PLATFORM_READY_SQL = """
-EXISTS (
-    SELECT 1
-    FROM validation_reports AS vr
-    JOIN profile_revisions    AS pr ON pr.id = vr.revision_id
-    JOIN marketplace_profiles AS mp ON mp.id = pr.profile_id
-    WHERE vr.model_id = m.id
-      AND mp.code = %s
-      AND vr.id = (
-          SELECT vr2.id
-          FROM validation_reports AS vr2
-          JOIN profile_revisions    AS pr2 ON pr2.id = vr2.revision_id
-          JOIN marketplace_profiles AS mp2 ON mp2.id = pr2.profile_id
-          WHERE vr2.model_id = m.id AND mp2.code = %s
-          ORDER BY vr2.performed_at DESC, vr2.id DESC
+(
+    SELECT report.validation_status
+    FROM validation_reports AS report
+    WHERE report.model_id = m.id
+      AND report.revision_id = (
+          SELECT revision.id
+          FROM profile_revisions AS revision
+          JOIN marketplace_profiles AS profile ON profile.id = revision.profile_id
+          WHERE profile.code = %s AND profile.active
+            AND revision.valid_from <= CURRENT_DATE
+            AND (revision.valid_to IS NULL OR revision.valid_to >= CURRENT_DATE)
+          ORDER BY revision.revision_no DESC
           LIMIT 1
       )
-      AND vr.validation_status = 'PASSED'
-)
+    ORDER BY report.performed_at DESC, report.id DESC
+    LIMIT 1
+) = 'PASSED'
 """
 
 
@@ -223,7 +221,7 @@ def get_catalog(
 
     if platform_readiness and platform_readiness.strip():
         conditions.append(_PLATFORM_READY_SQL)
-        params.extend([platform_readiness.strip(), platform_readiness.strip()])
+        params.append(platform_readiness.strip())
 
     sql = _BASE_CATALOG_SQL
     if conditions:
@@ -745,32 +743,65 @@ def record_submission(
 
     with connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id FROM marketplace_profiles WHERE code = %s;", [profile_code])
-            profile = cur.fetchone()
+            cur.execute("SELECT overall_status FROM models_3d WHERE id = %s FOR UPDATE;", [model_id])
+            model = cur.fetchone()
+            if model is None or model["overall_status"] == "DRAFT":
+                raise ValueError("Перед фиксацией результата утвердите модель")
+
+            if model["overall_status"] == "REJECTED":
+                cur.execute(
+                    """
+                    SELECT 1 FROM marketplace_submissions AS submission
+                    JOIN validation_reports AS report ON report.id = submission.report_id
+                    WHERE submission.model_id = %s AND report.validation_status = 'PASSED'
+                    LIMIT 1;
+                    """,
+                    [model_id],
+                )
+                if cur.fetchone() is None:
+                    raise ValueError("Перед фиксацией результата утвердите модель")
+
+            profile = get_active_profile_revision(profile_code)
             if profile is None:
-                raise ValueError(f"Неизвестная площадка: '{profile_code}'")
+                raise ValueError("Для выбранной площадки нет действующей редакции требований")
 
             cur.execute(
                 """
-                SELECT id FROM validation_reports
-                WHERE model_id = %s
+                SELECT id, validation_status
+                FROM validation_reports
+                WHERE model_id = %s AND revision_id = %s
                 ORDER BY performed_at DESC, id DESC
                 LIMIT 1;
                 """,
-                [model_id],
+                [model_id, profile["revision_id"]],
             )
             report = cur.fetchone()
-            report_id = report["id"] if report else None
+            if report is None or report["validation_status"] != "PASSED":
+                raise ValueError("Сначала пройдите проверку по действующим требованиям этой площадки")
+            report_id = report["id"]
 
             cur.execute(
                 """
                 INSERT INTO marketplace_submissions (model_id, profile_id, report_id, result, rejection_reason)
                 VALUES (%s, %s, %s, %s, %s);
                 """,
-                [model_id, profile["id"], report_id, result, reason or None],
+                [model_id, profile["profile_id"], report_id, result, reason or None],
             )
 
-            new_status = "PUBLISHED" if result == "ACCEPTED" else "REJECTED"
+            cur.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM (
+                        SELECT DISTINCT ON (profile_id) result
+                        FROM marketplace_submissions
+                        WHERE model_id = %s
+                        ORDER BY profile_id, submitted_at DESC, id DESC
+                    ) AS latest WHERE result = 'ACCEPTED'
+                ) AS published;
+                """,
+                [model_id],
+            )
+            new_status = "PUBLISHED" if cur.fetchone()["published"] else "REJECTED"
             cur.execute(
                 "UPDATE models_3d SET overall_status = %s WHERE id = %s;",
                 [new_status, model_id],

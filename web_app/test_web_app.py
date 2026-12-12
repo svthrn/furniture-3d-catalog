@@ -5,8 +5,12 @@
 
 Тесты используют ``fastapi.testclient.TestClient`` и обращаются к реальным
 PostgreSQL (порт 5433) и файловому каталогу ``storage/models``. Java-валидатор
-для описанных сценариев не требуется. Тесты не изменяют состояние БД
-(используются только GET-запросы и заведомо отклоняемые POST-запросы).
+для описанных сценариев не требуется. Большинство тестов только читают данные
+(GET и заведомо отклоняемые POST). Тест ``test_index_filter_by_platform_readiness``
+дополнительно использует фикстуру, которая на время теста восстанавливает
+seed-инвариант (текущая версия кресла с прошедшим протоколом Wildberries), а
+затем возвращает прежнее состояние БД. Это делает тест устойчивым к демонстрации
+в веб-приложении, которая создаёт новые текущие версии модели.
 """
 
 import os
@@ -21,6 +25,7 @@ if WEB_APP_DIR not in sys.path:
     sys.path.insert(0, WEB_APP_DIR)
 
 import main  # noqa: E402
+import db  # noqa: E402
 
 client = TestClient(main.app)
 
@@ -54,7 +59,47 @@ def test_index_filter_by_search_and_price():
     assert "Осло" in response.text
 
 
-def test_index_filter_by_platform_readiness():
+@pytest.fixture
+def seeded_chair_is_current():
+    """Временно делает seed-версию кресла (``model id=1``) текущей.
+
+    Интеграционный тест опирается на seed-инвариант: текущая версия кресла
+    «Осло» (``variant_id = 1``) имеет прошедший протокол Wildberries. Однако
+    демонстрационная работа в веб-приложении создаёт новые текущие версии
+    модели (``DRAFT``), разрушая этот инвариант. Фикстура на время теста делает
+    модель ``id=1`` текущей, а по завершении возвращает прежнюю текущую версию
+    варианта, поэтому состояние приложения не теряется.
+    """
+    with db.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM models_3d WHERE variant_id = 1 AND is_current = TRUE;"
+            )
+            row = cur.fetchone()
+            previous_current = row["id"] if row else None
+            cur.execute(
+                "UPDATE models_3d SET is_current = FALSE "
+                "WHERE variant_id = 1 AND is_current = TRUE;"
+            )
+            cur.execute("UPDATE models_3d SET is_current = TRUE WHERE id = 1;")
+
+    try:
+        yield
+    finally:
+        with db.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE models_3d SET is_current = FALSE "
+                    "WHERE variant_id = 1 AND is_current = TRUE;"
+                )
+                if previous_current is not None:
+                    cur.execute(
+                        "UPDATE models_3d SET is_current = TRUE WHERE id = %s;",
+                        [previous_current],
+                    )
+
+
+def test_index_filter_by_platform_readiness(seeded_chair_is_current):
     """Готовность к Wildberries оставляет только проверенные модели (кресло)."""
     response = client.get("/", params={"platform_readiness": "wildberries"})
     assert response.status_code == 200
