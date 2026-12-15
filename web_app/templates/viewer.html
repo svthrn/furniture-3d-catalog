@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% block title %}3D-просмотр — {{ model.product.name }}{% endblock %}
 
-{% block scripts %}<script type="module" src="{{ viewer_script }}"></script>{% endblock %}
+{% block scripts %}
+{% if primary_src %}
+<script src="/static/js/viewer.js?v=5" defer></script>
+<script type="module" src="{{ viewer_script }}"></script>
+{% endif %}
+{% endblock %}
 {% block content %}
 <nav class="breadcrumbs">
     <a href="/">Витрина</a> <span>/</span>
@@ -22,21 +27,54 @@
 
 <section class="card viewer-stage">
     {% if primary_src %}
+    <div class="viewer-controls">
+        <button type="button" id="dimensions" class="btn btn--ghost" aria-pressed="false" disabled>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <g transform="rotate(-40 12 12)"><rect x="1.5" y="7.5" width="21" height="9" rx="1.5"/><path d="M6 8v4m4-4v2.5M14 8v4m4-4v2.5"/></g>
+            </svg>
+            <span>Размеры</span>
+        </button>
+        <button type="button" id="rotation" class="btn btn--ghost" aria-pressed="true" disabled>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 9a8 8 0 1 0 .4 5M19 4v5h-5"/>
+            </svg>
+            Автоповорот
+        </button>
+        <div role="group" aria-label="Освещение" class="light-options">
+            <button type="button" data-light="studio" aria-pressed="true" disabled>Студийное</button>
+            <button type="button" data-light="daylight" aria-pressed="false" disabled>Дневное</button>
+            <button type="button" data-light="warm" aria-pressed="false" disabled>Тёплое</button>
+        </div>
+    </div>
+    <div class="model-frame">
     <model-viewer
         id="primary-viewer"
         src="{{ primary_src }}"
         {% if ios_src and glb %}ios-src="{{ ios_src }}"{% endif %}
         alt="{{ alt_text }}"
         camera-controls
+        camera-orbit="32deg 68deg 117%"
+        max-camera-orbit="auto auto 160%"
         auto-rotate
+        auto-rotate-delay="600"
+        rotation-per-second="15deg"
         ar
+        ar-scale="fixed"
         ar-modes="webxr scene-viewer quick-look"
         shadow-intensity="1"
-        exposure="1"
-        style="width: 100%; height: 540px; background-color: #f4f5f7; border-radius: 12px;">
+        exposure="1">
         <button class="btn btn--primary" slot="ar-button">Смотреть в AR</button>
-        <div class="viewer-fallback" slot="poster">3D-модель недоступна в браузере</div>
     </model-viewer>
+    <svg class="dimension-lines" aria-hidden="true">
+        {% for axis in ('x', 'y', 'z') %}
+        <g id="measure-{{ axis }}" visibility="hidden">
+            <path/><rect x="-28" y="-11" width="56" height="22" rx="6"/><text text-anchor="middle" y="4"></text>
+        </g>
+        {% endfor %}
+    </svg>
+    </div>
+    <div id="dimension-values" hidden></div>
+    <p id="viewer-status" role="status">Загружаем 3D-модель…</p>
     {% else %}
     <div class="empty"><p>Для просмотра в браузере требуется GLB. Если доступен USDZ, его можно скачать ниже.</p></div>
     {% endif %}

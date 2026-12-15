@@ -55,6 +55,12 @@ mimetypes.add_type("model/vnd.usdz+zip", ".usdz")
 # Приложение
 # ---------------------------------------------------------------------------
 app = FastAPI(title="3D-каталог мебели", description="Каталог мебели с 3D/AR-просмотром")
+app.mount(
+    "/static/vendor",
+    CORSMiddleware(StaticFiles(directory=str(STATIC_DIR / "vendor")),
+                   allow_origins=["*"], allow_methods=["GET", "HEAD"]),
+    name="vendor",
+)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount(
     "/storage/models",
@@ -75,7 +81,7 @@ PLATFORM_CHOICES = [
     {"code": "own_web_store", "name": "Собственный интернет-магазин"},
 ]
 
-MODEL_VIEWER_SCRIPT = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"
+MODEL_VIEWER_SCRIPT = "/static/vendor/model-viewer/model-viewer.min.js"
 
 ALLOWED_EXTENSIONS = {".glb": "GLB", ".usdz": "USDZ"}
 
@@ -154,7 +160,7 @@ def build_embed_code(model: dict, base_url: str = "") -> str:
 
     lines = []
     if base_url:
-        lines.append('<script type="module" src="' + MODEL_VIEWER_SCRIPT + '"></script>')
+        lines.append('<script type="module" src="' + escape(base_url + MODEL_VIEWER_SCRIPT, quote=True) + '"></script>')
     lines.extend(["<model-viewer", f'  src="{src}"'])
     if usdz:
         ios_src = escape(base_url + web_path(model["id"], usdz["file_name"]), quote=True)
@@ -163,6 +169,7 @@ def build_embed_code(model: dict, base_url: str = "") -> str:
     lines.append("  camera-controls")
     lines.append("  auto-rotate")
     lines.append("  ar")
+    lines.append('  ar-scale="fixed"')
     lines.append('  ar-modes="webxr scene-viewer quick-look"')
     lines.append('  shadow-intensity="1"')
     lines.append('  exposure="1"')
@@ -192,7 +199,20 @@ def management_url(product_id: int, variant_id: int, model_id: int, message: str
     return f"/products/{product_id}?{query}#models"
 
 
-templates.env.globals.update(color_name=color_name, status_name=status_name)
+def ar_qr(request: Request, model_id: int) -> str:
+    """QR для телефона, если у каталога есть доступный с него адрес."""
+    base = os.getenv("AR_BASE_URL") or str(request.base_url)
+    if not os.getenv("AR_BASE_URL") and request.url.hostname in ("127.0.0.1", "localhost", "::1"):
+        return ""
+    import segno
+    url = f"{base.rstrip('/')}/models/{model_id}/viewer"
+    if getattr(request.state, "preview_key", None):
+        url += "?" + urlencode({"demo": request.state.preview_key})
+    return segno.make_qr(url).png_data_uri(scale=6)
+
+
+templates.env.globals.update(color_name=color_name, status_name=status_name,
+                             web_path=web_path, ar_qr=ar_qr)
 templates.env.globals["format_price"] = format_price
 templates.env.globals["format_dims"] = format_dims
 

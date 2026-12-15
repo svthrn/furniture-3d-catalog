@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_photo.html" import photo with context %}
 {% block content %}
 <header class="catalog-heading">
     <h1>Каталог мебели</h1>
@@ -48,7 +49,7 @@
     {% set first = product.variants[0] %}
     {% set prices = product.variants|map(attribute='price')|reject('none')|list %}
     <article class="shop-card">
-        <a class="furniture-photo furniture-photo--{{ product.id }}{% if first.sku.endswith('-BEIGE') %} furniture-photo--beige{% endif %}" href="/products/{{ product.id }}?variant={{ first.id }}" aria-label="{{ product.name }}"></a>
+        {{ photo(product, first, first.model, true) }}
         <div class="shop-card__body">
             <p class="muted small">{{ product.category.name }}</p>
             <h2><a href="/products/{{ product.id }}?variant={{ first.id }}">{{ product.name }}</a></h2>

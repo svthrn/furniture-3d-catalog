@@ -26,9 +26,9 @@ INSERT INTO categories (id, name, slug) OVERRIDING SYSTEM VALUE VALUES
 -- -----------------------------------------------------------------------------
 INSERT INTO products (id, category_id, name, width_mm, height_mm, depth_mm)
 OVERRIDING SYSTEM VALUE VALUES
-    (1, 2, 'Кресло скандинавское «Осло»', 740.00,  820.00, 780.00),
-    (2, 3, 'Диван прямой «Нордик 3»',     2100.00, 850.00, 920.00),
-    (3, 4, 'Стол журнальный «Берген»',    900.00,  420.00, 500.00);
+    (1, 2, 'Мягкое кресло «Осло»', 740.00,  820.00, 780.00),
+    (2, 3, 'Трёхместный диван «Нордик»',     2100.00, 850.00, 920.00),
+    (3, 4, 'Овальный журнальный стол «Берген»',    900.00,  420.00, 500.00);
 
 -- -----------------------------------------------------------------------------
 -- Варианты товаров (SKU)
@@ -57,18 +57,22 @@ OVERRIDING SYSTEM VALUE VALUES
 
 -- -----------------------------------------------------------------------------
 -- Файлы 3D-моделей
--- Версия 1 кресла (model_id = 1): корректные chair.glb и chair.usdz.
+-- Кресла «Осло» (model_id = 1 и 2): серый и бежевый варианты в GLB и USDZ.
 -- Версия 2 кресла (model_id = 5): chair.glb с повреждённым заголовком
 -- (chunk length 4000 при длине файла 48 байт) и корректный chair.usdz.
 -- -----------------------------------------------------------------------------
 INSERT INTO model_files (id, model_id, file_name, format, file_size_bytes, sha256)
 OVERRIDING SYSTEM VALUE VALUES
-    (1, 1, 'chair.glb', 'GLB', 48, 'd52ea15ab28b6a8dbc5a7623dd23c044eaa0f6460322c22030cc6b976e365637'),
-    (2, 1, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
+    (1, 1, 'chair.glb', 'GLB', 867420, '2a2b64559e5c0afbd25444024af143f96572911768467fec6facb1947961039b'),
+    (2, 1, 'chair.usdz', 'USDZ', 2200975, '232b130faa55c7d147f3b8eed161b23fd85f16a1d05fa1387841bad2fc9e44d5'),
     (3, 5, 'chair.glb', 'GLB', 48, '81a3775431c4fd27f995fca56cf0e92f24d3ea53839078a542ecf95c4a2d12be'),
     (4, 5, 'chair.usdz', 'USDZ', 229, 'fa10bba7599d7ebb5d795f84a7e6d96aba2afe91583f1042b994a6be2f4d7e13'),
-    (5, 3, 'sofa.glb', 'GLB', 3566264, 'f2ff059c0037f8c72059611128605d00a2befedae69379486de8c9533f252c8f'),
-    (6, 3, 'sofa.usdz', 'USDZ', 5260104, '2d952e0dc4a61dfcf9b5fa9470f9f9fa776c3e6dc9303072bc146936b4a3fc01');
+    (5, 3, 'sofa.glb', 'GLB', 3566308, '22f4e56889ed7c3aae6f7453a7f9b5144b7daa945a5f05fedb2e6a1270a4e278'),
+    (6, 3, 'sofa.usdz', 'USDZ', 5260059, 'a0693c6f9576bb60a10af1942006e532bc9ad4d136995dac7067f26ce25cde71'),
+    (7, 2, 'chair.glb', 'GLB', 954280, '0fefeadfc2dff5692ab0f2bedf51379be0adf5437ae0a5af8fda148f2cac368c'),
+    (8, 2, 'chair.usdz', 'USDZ', 2397453, '309335f98b482674c7beb4d03dc8762fce2b6b5c0ef0623e89095808a1455ea6'),
+    (9, 4, 'table.glb', 'GLB', 564876, '2a1dbf971a7754fe3b7bf8ec5c3a08e11c7cb68a704932f0c07158a790905dea'),
+    (10, 4, 'table.usdz', 'USDZ', 2759517, 'bd95b823d979d8ffd6362b905243db18718d593f045a9ccae80c46aacc751c5d');
 
 -- -----------------------------------------------------------------------------
 -- Площадки

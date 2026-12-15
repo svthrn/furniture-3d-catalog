@@ -183,6 +183,18 @@ docker compose -p furniture-stage5-test down
 инициализации с исходным seed используйте новый проект Compose либо удалите
 только выделенный тестовый том после завершения работы.
 
+Для кресла «Осло» (740 × 820 × 780 мм) подготовлены две модели с текстурами
+и превью. Серый вариант находится в `storage/models/model_1`, бежевый в
+`storage/models/model_2`. При первом запуске их подключает `db/seed.sql`.
+Для существующей демобазы один раз выполните в PowerShell
+`Get-Content -Raw db/update_oslo.sql | docker compose exec -T postgres psql -U postgres -d furniture_catalog -v ON_ERROR_STOP=1`.
+Скрипт обновляет записи исходных версий и сохраняет более поздние загрузки.
+
+Журнальный стол «Берген» (дуб, 900 × 420 × 500 мм, `TBL-BG-03-OAK`)
+хранится в `storage/models/model_4`. Для новой базы достаточно `db/seed.sql`.
+В существующую демобазу добавьте файлы стола из PowerShell командой
+`Get-Content -Raw db/update_bergen.sql | docker compose exec -T postgres psql -U postgres -d furniture_catalog -v ON_ERROR_STOP=1`.
+
 Синтетические GLB и USDZ можно сгенерировать командой
 `python web_app/generate_sample_models.py`. Она пишет в
 `local_storage/sample_models`. Демонстрационный SKU `SOFA-NR-02-BLUE` связан
@@ -194,6 +206,21 @@ docker compose -p furniture-stage5-test down
 создана [katjagricishina](https://sketchfab.com/katjagricishina) и распространяется
 по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Из GLB экспортирован USDZ для Apple Quick Look и получено изображение для карточки.
+В обоих форматах габариты дивана адаптированы к карточке (2100 × 850 × 920 мм).
+Для ранее созданной демобазы выполните `db/update_sofa_scale.sql` и
+`db/update_names.sql` в UTF-8. Скрипты проверяют прежние контрольные суммы
+или названия перед обновлением.
+
+Просмотрщик [@google/model-viewer 3.4.0](https://www.npmjs.com/package/@google/model-viewer/v/3.4.0)
+поставляется локально в `web_app/static/vendor/model-viewer` вместе с лицензией.
+На странице просмотра и в коде встраивания атрибут `ar-scale="fixed"`
+запрещает менять масштаб мебели в AR. В обычном 3D можно приближать камеру.
+Кнопки 3D и AR находятся поверх фотографии товара. Для QR-кодов при открытии
+витрины через localhost задайте `AR_BASE_URL` — адрес каталога, доступный
+телефону. На внешнем адресе по умолчанию используется адрес из запроса.
+Кнопка «Размеры» выводит габариты геометрии в сантиметрах. Автоповорот
+включён по умолчанию и управляется отдельно. Дневное и тёплое освещение
+используют локальные карты HDR.
 
 Скрипт `scripts/run_all_tests.py` печатает сводную таблицу со статусом каждого
 блока и общим числом пройденных проверок (фрагмент реального вывода):

@@ -161,9 +161,34 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
 
 /* ------------------------------ Просмотр ------------------------------- */
 .viewer-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.viewer-head h1 { margin: 0; line-height: 1.2; }
+.viewer-head p { margin: 6px 0 0; }
 .viewer-stage model-viewer { width: 100%; }
 .viewer-files { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .8rem; }
-.viewer-fallback { display: grid; place-items: center; height: 100%; color: var(--muted); }
+.viewer-stage model-viewer:not(:defined) { display: none; }
+#viewer-status { color: var(--muted); text-align: center; }
+.viewer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.viewer-controls button { font-family: inherit; font-weight: 600; }
+.viewer-controls button:disabled { cursor: wait; opacity: .6; }
+.viewer-controls .btn[aria-pressed="true"] { background: #345746; color: white; border-color: #345746; }
+.light-options { display: flex; margin-left: auto; background: #eeeee8; padding: 4px; border-radius: 11px; }
+.light-options button { flex: 1; background: none; color: #48554e; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; font-size: 14px; }
+.light-options button:hover { background: #ffffff80; }
+.light-options button[aria-pressed="true"] { background: white; color: #244635; box-shadow: 0 1px 4px #1a30251a; }
+.model-frame { background: #f4f5f7; border-radius: 12px; overflow: hidden; position: relative; transition: background-color .25s; }
+.model-frame model-viewer { display: block; height: clamp(350px, 62vh, 540px); }
+.model-frame [slot="ar-button"] { position: absolute; bottom: 12px; right: 12px; }
+.dimension-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dimension-lines path { fill: none; stroke: #40574e; stroke-opacity: .75; stroke-width: 1; stroke-linecap: round; }
+.dimension-lines rect { fill: #fffefa; fill-opacity: .96; stroke: #34574636; stroke-width: .8; }
+.dimension-lines text { fill: #243b32; font-size: 12px; font-weight: 600; }
+#dimension-values:not([hidden]) { display: flex; gap: 6px 22px; flex-wrap: wrap; justify-content: center; margin-top: 12px; color: #264536; font-size: 14px; font-weight: 600; }
+@media (max-width: 780px) {
+    .viewer-controls .btn { flex: 1; padding-inline: 7px; font-size: 14px; }
+    .light-options { width: 100%; }
+    .light-options button { padding-inline: 4px; font-size: 13px; }
+    .model-frame model-viewer { height: clamp(310px, 95vw, 470px); }
+}
 .embed-code { width: 100%; font-family: Consolas, "Courier New", monospace; font-size: .82rem; border: 1px solid var(--border); border-radius: 10px; padding: .8rem; background: #0f172a; color: #d6e2ff; resize: vertical; margin-bottom: .6rem; }
 
 /* ------------------------- Пустое состояние ---------------------------- */
@@ -221,11 +246,38 @@ body { background: #f6f3ec; color: #242722; font-family: "Segoe UI", sans-serif;
 .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .shop-card { display: flex; flex-direction: column; background: #fffdfa; border: 1px solid #dbd9cf; border-radius: 18px; overflow: hidden; }
 .furniture-photo { display: block; aspect-ratio: 1; background: #ece8df; background-repeat: no-repeat; }
-.furniture-photo--1, .furniture-photo--2, .furniture-photo--3 { background-image: url('../img/furniture-studio.png'); background-size: 200% 200%; }
-.furniture-photo--1 { background-position: left top; }
-.furniture-photo--2 { background: #f4f5f7 url('../img/sofa-nordic.jpg') center / cover no-repeat; }
-.furniture-photo--3 { background-position: left bottom; }
-.furniture-photo--beige { background-position: right bottom; }
+.photo-wrap { position: relative; min-width: 0; }
+.photo-actions { position: absolute; top: clamp(12px,2vw,20px); left: clamp(12px,2vw,20px); display: flex; gap: 7px; }
+.photo-actions > * { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 15px; font: 600 14px/1 "Segoe UI",sans-serif; border: 0; border-radius: 11px; box-shadow: 0 2px 8px #25342520; cursor: pointer; }
+.photo-actions a:hover { text-decoration: none; }
+.photo-actions .photo-view { color: #fff; background: #304f40; }
+.photo-actions .photo-view:hover { background: #203f31; }
+.photo-actions .photo-ar { background: #fffdfa; color: #284c39; }
+.photo-actions .photo-ar:hover { background: #ecf2eb; }
+.photo-actions .photo-ar img { position: absolute; }
+.shop-card .photo-actions { top: 9px; left: 9px; gap: 5px; }
+.shop-card .photo-actions > * {
+    height: 26px; padding: 0 7px; gap: 4px; font-size: 11px; border-radius: 7px;
+    box-shadow: none; transition: background-color .18s;
+}
+.shop-card .photo-view svg { width: 14px; height: 14px; }
+.shop-card .photo-view:not(:hover):not(:focus-visible) { background-color: rgb(16 52 37 / 68%); }
+.shop-card .photo-ar:not(:hover):not(:focus-visible) { background-color: rgb(255 253 250 / 64%); }
+@media (pointer: coarse) {
+    .shop-card .photo-actions > * { position: relative; }
+    .shop-card .photo-actions > *::after { content: ""; position: absolute; inset: -9px -2px; }
+}
+.ar-dialog { border: 0; border-radius: 20px; width: min(390px, 92vw); padding: 28px; color: #243b32; background: #fffdfa; text-align: center; }
+.ar-dialog::backdrop { background: #12241ead; }
+.ar-dialog form { position: absolute; top: 8px; right: 8px; }
+.ar-dialog button { border: 0; background: transparent; font-size: 24px; cursor: pointer; color: inherit; padding: 5px 10px; }
+.ar-dialog h2 { margin: 10px 0; }
+.ar-dialog img { width: min(100%,240px); image-rendering: pixelated; }
+.furniture-photo--1 { background: #ece8df url('../img/oslo-grey.jpg') center / cover no-repeat; }
+.furniture-photo--1.furniture-photo--beige { background-image: url('../img/oslo-beige.jpg'); }
+.furniture-photo--2 { background: #f4f5f7 url('../img/sofa-nordic.jpg?v=2') center / cover no-repeat; }
+.furniture-photo--3 { background: #ece8df url('../img/bergen-oak.jpg') center / cover no-repeat; }
+
 .shop-card__body { padding: 18px; display: flex; flex-direction: column; flex: 1; }
 .shop-card__body p { margin: 0; }
 .shop-card__body h2 { font-size: 19px; line-height: 1.24; margin: 6px 0; }
@@ -251,4 +303,17 @@ body { background: #f6f3ec; color: #242722; font-family: "Segoe UI", sans-serif;
     .app-main { padding-top: 32px; }
     .catalog-filters, .filter-details, .product-grid { grid-template-columns: 1fr; }
     .catalog-filters .btn { width: 100%; }
+}
+@media (max-width: 780px) {
+    .app-main:has(.viewer-head) { padding-top: 12px; }
+    .breadcrumbs:has(+ .viewer-head) { display: none; }
+    .viewer-head.card { background: none; box-shadow: none; border: 0; padding: 0; margin-bottom: 14px; gap: 6px; }
+    .viewer-head h1 { font-size: 21px; }
+    .viewer-head p { font-size: 13px; }
+    .viewer-head__tools { order: -1; width: 100%; }
+    .viewer-head__tools .btn { background: none; border: none; padding: 0; min-height: 32px; }
+    .viewer-stage.card { padding: 10px; }
+    .viewer-controls { margin-bottom: 10px; }
+    .viewer-files .btn { flex: 1 1 auto; }
+    #dimension-values:not([hidden]) { gap: 4px 10px; font-size: 12px; }
 }

@@ -1,14 +1,13 @@
 {% extends "base.html" %}
+{% from "_photo.html" import photo with context %}
 {% block title %}{{ product.name }} — Мебель в 3D{% endblock %}
 {% block content %}
 <nav class="breadcrumbs"><a href="/">Каталог</a><span aria-hidden="true">/</span><span>{{ product.category.name }}</span></nav>
 {% if message %}<div class="flash" role="status">{{ message }}</div>{% endif %}
 {% if selected %}
 {% set current = selected.models|selectattr('is_current')|first|default(none) %}
-{% set glb = current.files|selectattr('format', 'equalto', 'GLB')|first|default(none) if current else none %}
-{% set usdz = current.files|selectattr('format', 'equalto', 'USDZ')|first|default(none) if current else none %}
 <section class="product-overview">
-    <div class="furniture-photo furniture-photo--{{ product.id }}{% if selected.sku.endswith('-BEIGE') %} furniture-photo--beige{% endif %}" role="img" aria-label="Иллюстрация товара {{ product.name }}"></div>
+    {{ photo(product, selected, current, false) }}
     <div class="product-copy">
         <p class="muted">{{ product.category.name }}</p>
         <h1>{{ product.name }}</h1>
@@ -22,13 +21,6 @@
             {% endfor %}
         </div>
         <p class="small muted">Артикул {{ selected.sku }}</p>
-        {% if glb and glb.file_size_bytes > 48 %}
-        <a class="btn btn--primary" href="/models/{{ current.id }}/viewer">Смотреть в 3D</a>
-        {% elif usdz and usdz.file_size_bytes > 229 %}
-        <a class="btn btn--primary" href="/models/{{ current.id }}/viewer">Открыть модель</a>
-        {% else %}
-        <p class="muted">3D-превью для этого варианта пока недоступно.</p>
-        {% endif %}
     </div>
 </section>
 <details class="card model-workspace" id="models" {% if managing %}open{% endif %}>

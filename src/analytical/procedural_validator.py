@@ -295,7 +295,7 @@ if __name__ == "__main__":
     sample_catalog = [
         {
             "id": "prod-1",
-            "name": "Кресло скандинавское 'Осло'",
+            "name": "Мягкое кресло «Осло»",
             "category": "Кресла",
             "product_variants": [
                 {"sku": "CHAIR-SK-01-GREY", "price": 18900.0, "models_3d": [model_chair]}
@@ -303,7 +303,7 @@ if __name__ == "__main__":
         },
         {
             "id": "prod-2",
-            "name": "Диван прямой 'Нордик 3'",
+            "name": "Трёхместный диван «Нордик»",
             "category": "Мягкая мебель",
             "product_variants": [
                 {"sku": "SOFA-NR-02-BLUE", "price": 34900.0, "models_3d": [model_sofa_no_usdz]}

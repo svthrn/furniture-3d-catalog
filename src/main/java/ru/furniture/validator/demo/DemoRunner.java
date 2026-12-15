@@ -67,9 +67,9 @@ public final class DemoRunner {
 
         System.out.println("\n=== Алгоритм 3: фильтрация каталога ===");
         List<Product> catalog = List.of(
-                Product.of("Кресло скандинавское 'Осло'", "Кресла", List.of(
+                Product.of("Мягкое кресло «Осло»", "Кресла", List.of(
                         ProductVariant.of("CHAIR-SK-01-GREY", new BigDecimal("18900.0"), List.of(chair)))),
-                Product.of("Диван прямой 'Нордик 3'", "Мягкая мебель", List.of(
+                Product.of("Трёхместный диван «Нордик»", "Мягкая мебель", List.of(
                         ProductVariant.of("SOFA-NR-02-BLUE", new BigDecimal("34900.0"), List.of(sofa)))));
         CatalogFilterService filter = new CatalogFilterService(new CurrentModelSelector(), service);
         List<Product> found = filter.filter(catalog, CatalogFilterCriteria.empty().withPlatformReadiness("wildberries"));

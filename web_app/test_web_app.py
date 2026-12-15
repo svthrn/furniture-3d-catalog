@@ -13,6 +13,7 @@ seed-инвариант (текущая версия кресла с проше�
 в веб-приложении, которая создаёт новые текущие версии модели.
 """
 
+import hashlib
 import os
 import sys
 
@@ -39,7 +40,8 @@ def test_index_page_renders():
     assert response.status_code == 200
     assert "Витрина мебели" in response.text or "Каталог" in response.text
     # Демонстрационный товар из db/seed.sql присутствует.
-    assert "Осло" in response.text
+    for name in ("Мягкое кресло «Осло»", "Трёхместный диван «Нордик»", "Овальный журнальный стол «Берген»"):
+        assert name in response.text
 
 
 def test_index_filter_by_category():
@@ -124,12 +126,36 @@ def test_viewer_page_and_embed_snippet():
     # Реальный элемент просмотра с настройками AR.
     assert "<model-viewer" in body
     assert 'ar-modes="webxr scene-viewer quick-look"' in body
+    assert 'ar-scale="fixed"' in body
+    assert 'src="' + main.MODEL_VIEWER_SCRIPT + '"' in body
+    script = client.get(main.MODEL_VIEWER_SCRIPT, headers={"Origin": "http://localhost:9000"})
+    assert script.status_code == 200
+    assert script.headers["access-control-allow-origin"] == "*"
+    assert "javascript" in script.headers["content-type"]
     assert "camera-controls" in body
+    assert 'id="rotation"' in body and "auto-rotate" in body
+    assert 'id="dimensions"' in body
+    assert "Перетаскивайте модель для поворота" not in body
+    for mode in ["studio", "daylight", "warm"]:
+        assert f'data-light="{mode}"' in body
+    for mode in ["daylight", "warm"]:
+        assert client.get(f"/static/img/light-{mode}.hdr").content.startswith(b"#?RADIANCE")
     assert "/storage/models/" in body
 
     # Блок «Код для встраивания» с реальными путями к файлам.
     assert 'id="embed-code"' in body
     assert "/storage/models/model_1/" in body
+
+
+def test_photo_actions_for_selected_variant(monkeypatch):
+    monkeypatch.setenv("AR_BASE_URL", "https://catalog.example")
+    page = client.get("/products/1?variant=2")
+    assert page.status_code == 200
+    photo = page.text.split('class="photo-wrap"', 1)[1].split('class="product-copy"', 1)[0]
+    assert 'href="/models/2/viewer"' in photo
+    assert 'data-ios="/storage/models/model_2/chair.usdz#allowsContentScaling=0"' in photo
+    assert 'data-glb="/storage/models/model_2/chair.glb"' in photo
+    assert 'src="data:image/png;base64,' in photo
 
 
 def test_viewer_embed_code_builder_uses_real_paths():
@@ -141,6 +167,22 @@ def test_viewer_embed_code_builder_uses_real_paths():
     assert 'src="/storage/models/model_1/chair.glb"' in snippet
     assert 'ios-src="/storage/models/model_1/chair.usdz"' in snippet
     assert 'ar-modes="webxr scene-viewer quick-look"' in snippet
+    assert 'ar-scale="fixed"' in snippet
+
+
+@pytest.mark.parametrize("model_id", [1, 2, 3, 4])
+def test_catalog_models_match_registry(model_id):
+    model = db.get_model_version(model_id)
+    viewer = client.get(f"/models/{model_id}/viewer")
+    assert viewer.status_code == 200
+    assert {f["format"] for f in model["files"]} == {"GLB", "USDZ"}
+    for asset in model["files"]:
+        path = f"/storage/models/model_{model_id}/{asset['file_name']}"
+        assert path in viewer.text
+        response = client.get(path)
+        assert response.status_code == 200
+        assert len(response.content) == asset["file_size_bytes"] > 229
+        assert hashlib.sha256(response.content).hexdigest() == asset["sha256"]
 
 
 def test_viewer_unknown_model_returns_404():
