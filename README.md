@@ -6,8 +6,8 @@
 
 ## Назначение
 
-Система охватывает полный цикл работы с 3D-моделью мебельного изделия — от
-загрузки файлов модели до её публикации на маркетплейсе:
+Система помогает подготовить мебель к публикации. Менеджер вручную фиксирует
+отправку модели и ответ площадки. Прямого подключения к API маркетплейсов нет.
 
 * ведение каталога товаров, вариантов (SKU) и версий 3D-моделей;
 * проверка 3D-моделей по правилам площадки (обязательные форматы, весовой лимит,
@@ -18,7 +18,7 @@
 
 ## Архитектура решения
 
-Решение состоит из четырёх взаимодействующих компонентов.
+Решение состоит из трёх компонентов веб-системы и отдельного процедурного прототипа.
 
 | Компонент | Технологии | Назначение |
 |-----------|------------|------------|
@@ -75,12 +75,14 @@ furniture-3d-catalog/
 │   ├── validator_client.py    # HTTP-клиент Java-валидатора
 │   ├── generate_sample_models.py
 │   ├── test_web_app.py        # интеграционные тесты (pytest)
-│   ├── templates/  static/
+│   ├── test_stage5_e2e.py     # сквозные сценарии
+│   ├── templates/             # HTML-шаблоны
+│   ├── static/                # стили, скрипты, превью и карты HDR
 │   └── requirements.txt
 ├── tests/
 │   └── test_procedural_validator.py   # 19 тестов unittest
 ├── scripts/
-│   └── run_all_tests.py       # Часть 5: сквозной прогон всех проверок
+│   └── run_all_tests.py       # Часть 5: сводная проверка БД, Python и доступности Java
 ├── storage/models/            # 3D-модели (Git LFS: *.glb, *.usdz)
 ├── docker-compose.yml         # PostgreSQL 16 (порт 5433)
 ├── pom.xml                    # сборка Java-валидатора
@@ -89,23 +91,23 @@ furniture-3d-catalog/
 
 ## Установка и первый запуск
 
-### Шаг 1. Клонирование и переключение на релизную ветку
+### Шаг 1. Загрузка проекта
 
 ```bash
-git clone https://github.com/svthrn/furniture-3d-catalog.git
+git lfs install
+git clone --branch feat/stage5-system https://github.com/svthrn/furniture-3d-catalog.git
 cd furniture-3d-catalog
-git checkout feat/stage5-system
+git lfs pull
 ```
 
-Рабочая ветка веб-системы — `feat/stage5-system`. Для демонстрации используйте свежую тестовую БД с актуальным seed. 3D-модели хранятся через Git LFS: если файлы не
-подтянулись автоматически, выполните `git lfs install` и `git lfs pull`, чтобы
-получить содержимое `storage/models/`.
+Все дальнейшие команды выполняйте из корня проекта. Используйте один и тот же
+интерпретатор Python для установки зависимостей, запуска приложения и тестов.
 
 ### Шаг 2. Запуск СУБД PostgreSQL 16
 
 ```bash
 python -m pip install -r web_app/requirements.txt
-docker compose up -d
+docker compose up -d --wait
 python db/verify_db.py
 ```
 
@@ -117,8 +119,7 @@ python db/verify_db.py
 ### Шаг 3. Сборка и запуск Java-валидатора
 
 ```bash
-mvn test                                   # JUnit 5
-mvn package                                # сборка fat-jar
+mvn package                                # JUnit 5 и сборка JAR
 java -jar target/java-validator-1.0.0.jar  # запуск на 127.0.0.1:8081
 ```
 
@@ -136,6 +137,8 @@ java -jar target/java-validator-1.0.0.jar  # запуск на 127.0.0.1:8081
 
 ### Шаг 4. Запуск веб-приложения каталога
 
+Оставьте Java-сервис запущенным. Откройте второй терминал в корне проекта.
+
 ```bash
 python -m uvicorn web_app.main:app --port 8000
 ```
@@ -144,6 +147,24 @@ python -m uvicorn web_app.main:app --port 8000
 приложение продолжает работу: протокол сохраняется со статусом `ERROR`.
 
 ## Выполнение тестов
+
+В последнем прогоне 15 декабря 2026 года прошли **110 из 110 тестов**.
+Использовалась отдельная PostgreSQL 18.4. В Docker Compose задана PostgreSQL 16.
+
+| Набор | Пройдено |
+|---|---:|
+| Процедурные алгоритмы | 19 |
+| Java и HTTP-контракт | 69 |
+| Веб-приложение | 17 |
+| Сквозные сценарии | 5 |
+
+Дополнительно все четыре варианта мебели прошли проверку по трём локальным
+профилям площадок. Эти 12 проверок в сумму не входят. AR на физическом
+устройстве в этом прогоне не проверялся.
+
+Скрипт `scripts/run_all_tests.py` проверяет базу, процедурные и веб-тесты,
+а у Java-сервиса запрашивает только `/health`. При отключённом сервисе этот
+блок может получить статус `SKIP`. JUnit и сквозные сценарии запускаются отдельно.
 
 | Вид тестов | Команда | Что проверяет |
 |-----------|---------|---------------|
@@ -155,8 +176,9 @@ python -m uvicorn web_app.main:app --port 8000
 
 ### Изолированный сквозной прогон
 
-Пример для PowerShell. Сначала подготовьте отдельный контейнер PostgreSQL и
-копию каталога моделей. Используйте новый каталог файлов для каждого чистого прогона.
+Откройте отдельный терминал PowerShell 7 в корне проекта после сборки JAR.
+Задайте `JAVA_HOME` для JDK 21. Команды ниже создают отдельную БД и копию моделей.
+После прогона закройте терминал, чтобы не использовать тестовые переменные для витрины.
 
 ```powershell
 $env:DB_HOST = '127.0.0.1'
@@ -166,34 +188,49 @@ $env:DB_CONTAINER_NAME = 'furniture_stage5_test_pg'
 docker compose -p furniture-stage5-test up -d --wait
 python db/verify_db.py
 
-$trial = New-Item -ItemType Directory -Path ("local_storage/e2e-" + (Get-Date -Format yyyyMMdd-HHmmss))
+New-Item -ItemType Directory -Force -Path local_storage | Out-Null
+$trial = New-Item -ItemType Directory -Path ("local_storage/e2e-" + (New-Guid))
 Copy-Item -LiteralPath storage/models -Destination $trial.FullName -Recurse
 $env:STORAGE_MODELS_DIR = Join-Path $trial.FullName 'models'
 $env:VALIDATOR_URL = 'http://127.0.0.1:58081/api/validate'
 $env:E2E_BASE_URL = 'http://127.0.0.1:58000'
 $validator = Start-Process -FilePath "$env:JAVA_HOME\bin\java.exe" -ArgumentList '-jar','target/java-validator-1.0.0.jar','58081' -PassThru -WindowStyle Hidden
 $web = Start-Process -FilePath (Get-Command python).Source -ArgumentList '-m','uvicorn','web_app.main:app','--port','58000' -PassThru -WindowStyle Hidden
-# После запуска обоих сервисов выполните проверки.
-python -m pytest web_app/test_web_app.py web_app/test_stage5_e2e.py -v
-Stop-Process -Id $web.Id,$validator.Id
-docker compose -p furniture-stage5-test down
+try {
+    foreach ($url in @('http://127.0.0.1:58081/health', $env:E2E_BASE_URL)) {
+        for ($attempt = 1; $attempt -le 20; $attempt++) {
+            try {
+                Invoke-WebRequest -Uri $url -TimeoutSec 3 -ErrorAction Stop | Out-Null
+                break
+            } catch {
+                if ($attempt -eq 20) { throw }
+                Start-Sleep -Seconds 1
+            }
+        }
+    }
+    python -m pytest web_app/test_web_app.py web_app/test_stage5_e2e.py -v
+} finally {
+    foreach ($service in @($web, $validator)) {
+        if ($service -and !$service.HasExited) { $service.Kill() }
+    }
+    docker compose -p furniture-stage5-test down
+}
 ```
 
 Сценарии записывают новые версии и протоколы в тестовый том. Для повторной
 инициализации с исходным seed используйте новый проект Compose либо удалите
 только выделенный тестовый том после завершения работы.
 
-Для кресла «Осло» (740 × 820 × 780 мм) подготовлены две модели с текстурами
-и превью. Серый вариант находится в `storage/models/model_1`, бежевый в
-`storage/models/model_2`. При первом запуске их подключает `db/seed.sql`.
-Для существующей демобазы один раз выполните в PowerShell
-`Get-Content -Raw db/update_oslo.sql | docker compose exec -T postgres psql -U postgres -d furniture_catalog -v ON_ERROR_STOP=1`.
-Скрипт обновляет записи исходных версий и сохраняет более поздние загрузки.
+## Демонстрационные модели
 
-Журнальный стол «Берген» (дуб, 900 × 420 × 500 мм, `TBL-BG-03-OAK`)
-хранится в `storage/models/model_4`. Для новой базы достаточно `db/seed.sql`.
-В существующую демобазу добавьте файлы стола из PowerShell командой
-`Get-Content -Raw db/update_bergen.sql | docker compose exec -T postgres psql -U postgres -d furniture_catalog -v ON_ERROR_STOP=1`.
+| Модель | Артикул | Ш × В × Г, мм | Каталог в `storage/models` |
+|---|---|---|---|
+| Мягкое кресло «Осло», серое | `CHAIR-SK-01-GREY` | 740 × 820 × 780 | `model_1` |
+| Мягкое кресло «Осло», бежевое | `CHAIR-SK-01-BEIGE` | 740 × 820 × 780 | `model_2` |
+| Трёхместный диван «Нордик» | `SOFA-NR-02-BLUE` | 2100 × 850 × 920 | `model_3` |
+| Овальный журнальный стол «Берген» | `TBL-BG-03-OAK` | 900 × 420 × 500 | `model_4` |
+
+Каждый вариант содержит GLB для браузера и USDZ для Apple Quick Look.
 
 Синтетические GLB и USDZ можно сгенерировать командой
 `python web_app/generate_sample_models.py`. Она пишет в
@@ -207,9 +244,20 @@ docker compose -p furniture-stage5-test down
 по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Из GLB экспортирован USDZ для Apple Quick Look и получено изображение для карточки.
 В обоих форматах габариты дивана адаптированы к карточке (2100 × 850 × 920 мм).
-Для ранее созданной демобазы выполните `db/update_sofa_scale.sql` и
-`db/update_names.sql` в UTF-8. Скрипты проверяют прежние контрольные суммы
-или названия перед обновлением.
+### Обновление существующей демобазы
+
+При первом запуске Docker загружает актуальный `db/seed.sql`. Для ранее созданной
+демобазы с настройками по умолчанию выполните в PowerShell 7 следующие команды.
+Не запускайте повторно `db/schema.sql` на базе с данными — он пересоздаёт таблицы.
+
+```powershell
+foreach ($file in 'update_oslo', 'update_bergen', 'update_sofa_scale', 'update_names') {
+    Get-Content -Encoding utf8 -Raw "db/$file.sql" | docker compose exec -T postgres psql -U postgres -d furniture_catalog -v ON_ERROR_STOP=1
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка обновления $file" }
+}
+```
+
+## Просмотр в 3D и AR
 
 Просмотрщик [@google/model-viewer 3.4.0](https://www.npmjs.com/package/@google/model-viewer/v/3.4.0)
 поставляется локально в `web_app/static/vendor/model-viewer` вместе с лицензией.
@@ -222,21 +270,9 @@ docker compose -p furniture-stage5-test down
 включён по умолчанию и управляется отдельно. Дневное и тёплое освещение
 используют локальные карты HDR.
 
-Скрипт `scripts/run_all_tests.py` печатает сводную таблицу со статусом каждого
-блока и общим числом пройденных проверок (фрагмент реального вывода):
-
-```text
-ИТОГОВАЯ ТАБЛИЦА ПРОВЕРОК
-+---+--------------------------------------------------+--------+----------+
-| № | Блок проверки                                    | Статус | Проверки |
-+---+--------------------------------------------------+--------+----------+
-| 1 | База данных PostgreSQL 16 (порт 5433, 11 таблиц) | OK     | 2/2      |
-| 2 | Процедурный прототип (unittest, 19 тестов)       | OK     | 19/19    |
-| 3 | Веб-приложение FastAPI (pytest, 12 тестов)       | OK     | 12/12    |
-| 4 | Java-валидатор (GET /health)                     | SKIP   | —        |
-+---+--------------------------------------------------+--------+----------+
- Всего пройдено проверок: 33 из 33.
-```
+Для просмотра с телефона сервер должен быть доступен по сети. Адрес
+`127.0.0.1` на телефоне указывает на сам телефон. Переменная `AR_BASE_URL`
+задаёт адрес в QR-коде и сама по себе не открывает сетевой доступ.
 
 ## Маршруты системы (URL)
 
@@ -245,11 +281,11 @@ docker compose -p furniture-stage5-test down
 | GET | `/` | Каталог (витрина + фильтры: поиск, категория, цена, готовность к площадке) |
 | GET | `/products/{id}` | Карточка товара: SKU, версии моделей, протоколы, модерация |
 | GET | `/models/{id}/viewer` | 3D/AR-просмотрщик `<model-viewer>` и код встраивания (Операция 5) |
-| GET | `/models/{id}/download/{glb\|usdz}` | Скачивание проверенного файла модели |
+| GET | `/models/{id}/download/{glb\|usdz}` | Скачивание файла выбранной версии и формата |
 | POST | `/variants/{id}/upload` | Загрузка новой версии модели (`.glb` / `.usdz`) |
 | POST | `/models/{id}/validate` | Проверка модели по площадке (через Java-валидатор) |
 | POST | `/models/{id}/approve` | Ручное утверждение соответствия товару |
-| POST | `/models/{id}/submit` | Отправка на площадку и фиксация результата |
+| POST | `/models/{id}/submit` | Ручная фиксация отправки и результата модерации |
 | GET | `http://127.0.0.1:8081/health` | Проверка доступности Java-валидатора |
 | POST | `http://127.0.0.1:8081/api/validate` | API проверки модели (Java-валидатор) |
 
@@ -266,6 +302,8 @@ docker compose -p furniture-stage5-test down
 | `STORAGE_MODELS_DIR` | `storage/models` | Каталог чтения и загрузки файлов моделей |
 | `VALIDATOR_URL` | `http://127.0.0.1:8081/api/validate` | Адрес API Java-валидатора |
 | `VALIDATOR_TIMEOUT` | `60` | Таймаут запроса к валидатору, с |
+| `AR_BASE_URL` | — | Доступный телефону адрес каталога для QR-кодов |
+| `VALIDATOR_HEALTH_URL` | `http://127.0.0.1:8081/health` | Проверка доступности Java в сводном скрипте |
 | `E2E_BASE_URL` | — | Адрес запущенного тестового FastAPI для сквозных сценариев |
 
 ## Границы проекта

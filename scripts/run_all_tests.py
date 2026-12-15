@@ -8,7 +8,7 @@
    (запуск ``db/verify_db.py``);
 2. Процедурный прототип — 19 тестов ``unittest`` из
    ``tests/test_procedural_validator.py``;
-3. Веб-приложение FastAPI — 12 тестов ``pytest`` из ``web_app/test_web_app.py``;
+3. Веб-приложение FastAPI — 17 тестов ``pytest`` из ``web_app/test_web_app.py``;
 4. Java-валидатор — ``GET /health`` на ``http://127.0.0.1:8081`` (если сервер
    запущен); иначе выводится информационное сообщение о проверке контракта.
 
@@ -43,7 +43,7 @@ except (AttributeError, ValueError):
 DB_PORT = int(os.environ.get("DB_PORT", "5433"))
 EXPECTED_TABLE_COUNT = 11
 PROCEDURAL_TESTS = 19
-WEB_APP_TESTS = 12
+WEB_APP_TESTS = 17
 VALIDATOR_HEALTH_URL = os.environ.get("VALIDATOR_HEALTH_URL", "http://127.0.0.1:8081/health")
 
 STATUS_OK = "OK"
@@ -153,7 +153,7 @@ def check_procedural_tests() -> BlockResult:
 
 
 def check_web_app_tests() -> BlockResult:
-    """Блок 3: 12 тестов pytest веб-приложения FastAPI."""
+    """Блок 3: 17 тестов pytest веб-приложения FastAPI."""
     result = BlockResult(name=f"Веб-приложение FastAPI (pytest, {WEB_APP_TESTS} тестов)")
     command = [
         sys.executable, "-m", "pytest", "web_app/test_web_app.py",
