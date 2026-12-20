@@ -24,7 +24,7 @@
     </div>
 </section>
 <details class="card model-workspace" id="models" {% if managing %}open{% endif %}>
-    <summary>Управление моделями</summary>
+    <summary>Проверка и управление моделями</summary>
     <div class="upload-block">
         <h2>Новая версия для {{ selected.sku }}</h2>
         <form method="post" action="/variants/{{ selected.id }}/upload" enctype="multipart/form-data">

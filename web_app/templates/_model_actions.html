@@ -18,8 +18,9 @@
     </div>
 
     <div class="action-grid">
-        <form class="action-block" method="post" action="/models/{{ model.id }}/validate">
-            <h4>Проверка по площадке</h4>
+        <form class="action-block" id="validate-{{ model.id }}" method="post" action="/models/{{ model.id }}/validate">
+            <h4>1. Проверка файлов</h4>
+            <p class="muted small">Выберите площадку. Система проверит форматы, размеры файлов и заголовок GLB по её требованиям. Файлы останутся в каталоге.</p>
             <label class="field">
                 <span>Площадка</span>
                 <select name="profile_code">
@@ -30,14 +31,20 @@
         </form>
 
         <form class="action-block" method="post" action="/models/{{ model.id }}/approve">
-            <h4>Подтверждение соответствия товару</h4>
-            <p class="muted small">После успешной проверки подтвердите соответствие товару.</p>
+            <h4>2. Утверждение менеджером</h4>
+            <p class="muted small">Откройте 3D-модель и сравните её с товаром. Проверьте форму, цвет и размеры. Утверждение подтверждает соответствие товару внутри магазина.</p>
             <button class="btn btn--ok btn--sm" type="submit" {% if not model.last_report or model.last_report.validation_status != "PASSED" or model.overall_status in ("VALIDATED", "PUBLISHED") %}disabled{% endif %}>Утвердить модель</button>
         </form>
     </div>
 
     <form class="action-block action-block--wide" method="post" action="/models/{{ model.id }}/submit">
-        <h4>Результат модерации</h4>
+        <h4>3. Модерация на маркетплейсе</h4>
+        <p class="small muted">После отправки модели через кабинет продавца внесите сюда ответ маркетплейса. Для обоих решений нужны утверждение менеджера и успешная проверка по выбранной площадке. При отказе укажите причину из ответа.</p>
+        {% if model.last_report and model.last_report.validation_status == "FAILED" %}
+        <p role="status">Файлы не прошли внутреннюю проверку. Исправьте ошибки из протокола и повторите проверку. Это ещё не отказ маркетплейса.</p>
+        {% elif model.overall_status == "DRAFT" %}
+        <p role="status">Сначала завершите проверку файлов и утвердите модель.</p>
+        {% endif %}
         <div class="submit-grid">
             <label class="field">
                 <span>Площадка</span>
@@ -46,7 +53,7 @@
                 </select>
             </label>
             <label class="field">
-                <span>Результат</span>
+                <span>Решение площадки</span>
                 <select name="result">
                     <option value="ACCEPTED">Принято площадкой</option>
                     <option value="REJECTED">Отклонено площадкой</option>
@@ -54,10 +61,10 @@
             </label>
             <label class="field">
                 <span>Причина отказа</span>
-                <input type="text" name="rejection_reason" placeholder="Обязательна при отказе">
+                <input type="text" name="rejection_reason" maxlength="1000" placeholder="Обязательна при отказе">
             </label>
         </div>
-        <button class="btn btn--primary btn--sm" type="submit" {% if model.overall_status == "DRAFT" %}disabled{% endif %}>Сохранить результат</button>
+        <button class="btn btn--primary btn--sm" type="submit" {% if model.overall_status == "DRAFT" %}disabled{% endif %}>Записать ответ площадки</button>
     </form>
 
     {% set report = model.last_report %}
@@ -111,7 +118,7 @@
         </table>
     </div>
     {% else %}
-    <p class="muted small">Отправок не было.</p>
+    <p class="muted small">Ответов площадок пока нет.</p>
     {% endif %}
     </details>
 </div>

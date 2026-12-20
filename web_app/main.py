@@ -483,7 +483,7 @@ def approve_model(model_id: int):
 
     if model["overall_status"] != "PUBLISHED":
         db.update_model_status(model_id, "VALIDATED")
-    message = f"Модель id={model_id} утверждена вручную (VALIDATED)."
+    message = f"Менеджер подтвердил соответствие модели № {model_id} товару. Ответ маркетплейса учитывается отдельно."
     return RedirectResponse(
         url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
@@ -512,11 +512,12 @@ def submit_model(
         raise HTTPException(status_code=400, detail="Для отказа укажите причину")
 
     try:
-        new_status = db.record_submission(model_id, profile_code, result, rejection_reason)
+        db.record_submission(model_id, profile_code, result, rejection_reason)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    message = f"Отправка на '{profile_code}' зафиксирована: {result}. Статус модели: {new_status}."
+    decision = "Принято" if result == "ACCEPTED" else "Отклонено"
+    message = f"Решение площадки {profile_code} сохранено: {decision}."
     return RedirectResponse(
         url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
