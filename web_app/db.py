@@ -15,7 +15,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 from contextlib import contextmanager
 from decimal import Decimal
@@ -155,6 +154,7 @@ FROM products AS p
 JOIN categories       AS c ON c.id = p.category_id
 JOIN product_variants AS v ON v.product_id = p.id
 LEFT JOIN models_3d   AS m ON m.variant_id = v.id AND m.is_current = TRUE
+                          AND m.overall_status <> 'DRAFT'
 """
 
 # В выдаче учитывается последний протокол по действующей редакции площадки.
@@ -561,90 +561,34 @@ def get_variant(variant_id: int) -> Optional[dict]:
     return _normalize_variant(row) if row else None
 
 
-def next_version_for_variant(variant_id: int) -> int:
-    """Следующий номер версии модели для варианта (max + 1)."""
-    row = _fetch_one(
-        "SELECT COALESCE(MAX(version), 0) AS max_version FROM models_3d WHERE variant_id = %s;",
+def insert_draft(cur, variant_id: int, files: list, storage) -> tuple[int, int]:
+    """Резервирует версию в транзакции загрузки. Текущую модель не меняет."""
+    cur.execute("SELECT id FROM product_variants WHERE id = %s FOR UPDATE", [variant_id])
+    if cur.fetchone() is None:
+        raise ValueError("Вариант товара не найден")
+    cur.execute(
+        "SELECT COALESCE(MAX(version), 0) + 1 AS version FROM models_3d WHERE variant_id = %s",
         [variant_id],
     )
-    return int(row["max_version"]) + 1
-
-
-def save_new_model_version(
-    variant_id: int,
-    version: int,
-    files_data: list,
-    created_by: Optional[str] = None,
-) -> int:
-    """Создаёт новую версию модели (``DRAFT``, ``is_current=TRUE``) с файлами.
-
-    :param files_data: список словарей ``{"file_name", "format", "content"|"path"}``;
-    :param created_by: автор операции. В схеме Части 3 отдельного столбца нет,
-        поэтому значение используется только для журналирования.
-
-    Транзакционно: сначала у прежних версий варианта сбрасывается
-    ``is_current=FALSE`` (соблюдение частичного уникального индекса), затем
-    вставляется новая версия и её файлы. Для каждого файла вычисляются реальный
-    размер и ``sha256``. Возвращает идентификатор созданной версии.
-    """
-    if version <= 0:
-        raise ValueError("Номер версии должен быть положительным")
-    if not files_data:
-        raise ValueError("Нужен хотя бы один файл модели")
-
-    prepared: list = []
-    for item in files_data:
-        fmt = str(item.get("format") or "").upper()
-        if fmt not in FILE_FORMATS:
-            raise ValueError(f"Недопустимый формат файла: '{item.get('format')}'")
-
-        content = item.get("content")
-        if content is None and item.get("path"):
-            with open(item["path"], "rb") as handle:
-                content = handle.read()
-        if content is None:
-            raise ValueError(f"Не удалось получить содержимое файла '{item.get('file_name')}'")
-
-        prepared.append(
-            {
-                "file_name": item.get("file_name") or f"model.{fmt.lower()}",
-                "format": fmt,
-                "size": len(content),
-                "sha256": hashlib.sha256(content).hexdigest(),
-            }
+    version = cur.fetchone()["version"]
+    # В хранилище могут остаться демонстрационные каталоги без строки в БД.
+    while True:
+        cur.execute("SELECT nextval(pg_get_serial_sequence('models_3d', 'id')) AS id")
+        model_id = cur.fetchone()["id"]
+        if not (storage / f"model_{model_id}").exists():
+            break
+    cur.execute(
+        """INSERT INTO models_3d (id, variant_id, version, overall_status, is_current)
+           OVERRIDING SYSTEM VALUE VALUES (%s, %s, %s, 'DRAFT', FALSE)""",
+        [model_id, variant_id, version],
+    )
+    for entry in files:
+        cur.execute(
+            """INSERT INTO model_files (model_id, file_name, format, file_size_bytes, sha256)
+               VALUES (%s, %s, %s, %s, %s)""",
+            [model_id, entry["file_name"], entry["format"], entry["size"], entry["sha256"]],
         )
-
-    with connection() as conn:
-        with conn.cursor() as cur:
-            # Сброс признака актуальности у прежних версий этого варианта.
-            cur.execute(
-                "UPDATE models_3d SET is_current = FALSE WHERE variant_id = %s AND is_current = TRUE;",
-                [variant_id],
-            )
-            cur.execute(
-                """
-                INSERT INTO models_3d (variant_id, version, overall_status, is_current)
-                VALUES (%s, %s, 'DRAFT', TRUE)
-                RETURNING id;
-                """,
-                [variant_id, version],
-            )
-            model_id = cur.fetchone()["id"]
-            for entry in prepared:
-                cur.execute(
-                    """
-                    INSERT INTO model_files (model_id, file_name, format, file_size_bytes, sha256)
-                    VALUES (%s, %s, %s, %s, %s);
-                    """,
-                    [model_id, entry["file_name"], entry["format"], entry["size"], entry["sha256"]],
-                )
-
-    if created_by:
-        print(
-            "[db] Создана версия модели id=%s (variant=%s, version=%s) автором %s"
-            % (model_id, variant_id, version, created_by)
-        )
-    return model_id
+    return model_id, version
 
 
 # ---------------------------------------------------------------------------
@@ -676,6 +620,8 @@ def save_validation_report(
 
     with connection() as conn:
         with conn.cursor() as cur:
+            # Сериализуем запись результата с утверждением версии.
+            cur.execute("SELECT id FROM models_3d WHERE id = %s FOR UPDATE", [model_id])
             cur.execute(
                 """
                 INSERT INTO validation_reports (model_id, revision_id, validation_status, first_failure_rule)
@@ -706,18 +652,36 @@ def save_validation_report(
     return report_id
 
 
-def update_model_status(model_id: int, new_status: str) -> bool:
-    """Меняет ``models_3d.overall_status``; возвращает True, если строка обновлена."""
-    new_status = str(new_status or "").upper()
-    if new_status not in MODEL_STATUSES:
-        raise ValueError(f"Недопустимый статус модели: '{new_status}'")
-    with connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE models_3d SET overall_status = %s WHERE id = %s;",
-                [new_status, model_id],
-            )
-            return cur.rowcount > 0
+def approve_version(model_id: int, variant_id: int) -> bool:
+    """Под блокировкой артикула повторно проверяет протокол и меняет витрину."""
+    with connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id FROM product_variants WHERE id = %s FOR UPDATE", [variant_id])
+        cur.execute(
+            "SELECT id FROM models_3d WHERE id = %s AND variant_id = %s FOR UPDATE",
+            [model_id, variant_id],
+        )
+        if cur.fetchone() is None:
+            return False
+        cur.execute(
+            """SELECT validation_status FROM validation_reports WHERE model_id = %s
+               ORDER BY performed_at DESC, id DESC LIMIT 1""",
+            [model_id],
+        )
+        report = cur.fetchone()
+        if not report or report["validation_status"] != "PASSED":
+            return False
+        cur.execute(
+            "UPDATE models_3d SET is_current = FALSE WHERE variant_id = %s AND is_current",
+            [variant_id],
+        )
+        cur.execute(
+            """UPDATE models_3d SET is_current = TRUE,
+                   overall_status = CASE WHEN overall_status = 'PUBLISHED' THEN 'PUBLISHED'
+                                         ELSE 'VALIDATED' END
+               WHERE id = %s""",
+            [model_id],
+        )
+        return True
 
 
 # ---------------------------------------------------------------------------
@@ -731,7 +695,7 @@ def record_submission(
 ) -> str:
     """Фиксирует отправку модели на площадку и меняет итоговый статус модели.
 
-    ``ACCEPTED`` -> ``PUBLISHED``; ``REJECTED`` -> ``REJECTED`` (причина обязательна).
+    Пока хотя бы одна площадка принимает версию, её статус остаётся PUBLISHED.
     Возвращает новый статус модели.
     """
     result = str(result or "").upper()

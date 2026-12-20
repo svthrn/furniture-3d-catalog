@@ -1,11 +1,13 @@
 """Проверки запущенной связки FastAPI → Java → PostgreSQL на тестовых данных."""
 
 import os
+from pathlib import Path
 import re
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from web_app import main
 
@@ -54,6 +56,7 @@ def submit(web, model_id, profile, result, reason=""):
 
 
 def test_upload_validate_approve_and_record_two_platforms(web):
+    previous = current_id(3)
     model_id = upload(
         web,
         glb=MODELS / "model_3" / "sofa.glb",
@@ -64,7 +67,11 @@ def test_upload_validate_approve_and_record_two_platforms(web):
     assert submit(web, model_id, "wildberries", "ACCEPTED").status_code == 400
     wb_report = validate(web, model_id, "wildberries", "PASSED")
     assert submit(web, model_id, "wildberries", "ACCEPTED").status_code == 400
+    assert current_id(3) == previous
+    assert f'href="/models/{previous}/viewer"' in web.get("/products/2?variant=3").text
     assert web.post(f"/models/{model_id}/approve").status_code == 303
+    assert current_id(3) == model_id
+    assert f'href="/models/{model_id}/viewer"' in web.get("/products/2?variant=3").text
     assert submit(web, model_id, "yandex_market", "ACCEPTED").status_code == 400
     ym_report = validate(web, model_id, "yandex_market", "PASSED")
     assert submit(web, model_id, "wildberries", "ACCEPTED").status_code == 303
@@ -131,3 +138,109 @@ def test_embed_serves_glb_to_another_origin(web):
     assert usdz.status_code == 200
     assert usdz.headers["content-type"] == "model/vnd.usdz+zip"
     assert usdz.content == (MODELS / "model_3" / "sofa.usdz").read_bytes()
+
+def current_id(variant_id):
+    with main.db.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id FROM models_3d WHERE variant_id = %s AND is_current", [variant_id])
+        rows = cur.fetchall()
+    assert len(rows) == 1
+    return rows[0]["id"]
+
+
+def test_broken_draft_keeps_customer_model(web):
+    previous = current_id(1)
+    glb = (MODELS / "model_1" / "chair.glb").read_bytes()
+
+    def check_storefront():
+        assert current_id(1) == previous
+        for url in ("/", "/products/1?variant=1", "/?platform_readiness=wildberries"):
+            page = web.get(url)
+            assert page.status_code == 200
+            assert f'href="/models/{previous}/viewer"' in page.text
+            assert f'data-glb="/storage/models/model_{previous}/chair.glb"' in page.text
+            assert f'data-ios="/storage/models/model_{previous}/chair.usdz#' in page.text
+            assert f"/models/{draft}/" not in page.text
+        viewer = web.get(f"/models/{previous}/viewer")
+        path = f"/storage/models/model_{previous}/chair.glb"
+        assert viewer.status_code == 200 and path in viewer.text
+        assert web.get(path).content == glb
+
+    draft = upload(web, glb=MODELS / "model_5" / "chair.glb")
+    check_storefront()
+    report = validate(web, draft, "yandex_market", "FAILED")
+    assert report["first_failure_rule"] == "GLB_HEADER"
+    assert web.post(f"/models/{draft}/approve").status_code == 403
+    assert main.db.get_model_version(draft)["overall_status"] == "DRAFT"
+    assert web.get(f"/models/{draft}/viewer").status_code == 404
+    manager = web.get("/products/1?variant=1&manage=true")
+    assert f"/models/{draft}/viewer?manage=true" in manager.text
+    assert "GLB_HEADER" in manager.text and "Это ещё не отказ маркетплейса" in manager.text
+    check_storefront()
+
+
+@pytest.mark.parametrize("fault", ["second_write", "rename", "before_commit"])
+def test_failed_upload_is_clean(web, monkeypatch, fault):
+    # TestClient использует те же изолированные БД и каталог, что и сервер.
+    # Исключение внедряется только в процесс теста, без отладочных маршрутов.
+    from contextlib import contextmanager
+
+    storage = main.STORAGE_MODELS_DIR
+
+    def snapshot():
+        with main.db.connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM models_3d")
+            versions = cur.fetchone()["n"]
+            cur.execute("SELECT COUNT(*) AS n FROM model_files")
+            files = cur.fetchone()["n"]
+        return versions, files, current_id(1), set(storage.rglob("*"))
+
+    before = snapshot()
+    write = Path.write_bytes
+    connection = main.db.connection
+    injected = []
+
+    def reject_second(path, data):
+        if path.name == "denied.usdz":
+            assert (path.parent / "first.glb").read_bytes() == b"glTF"
+            injected.append(fault)
+            raise PermissionError("simulated write failure")
+        return write(path, data)
+
+    def reject_rename(path, target):
+        assert path.parent == storage and not target.exists()
+        injected.append(fault)
+        raise PermissionError("simulated rename failure")
+
+    @contextmanager
+    def reject_commit():
+        with connection() as conn:
+            yield conn
+            assert any(p.name == "first.glb" for p in storage.glob("model_*/first.glb"))
+            injected.append(fault)
+            raise OSError("simulated failure before commit")
+
+    with monkeypatch.context() as patch:
+        if fault == "second_write":
+            patch.setattr(Path, "write_bytes", reject_second)
+        elif fault == "rename":
+            patch.setattr(Path, "rename", reject_rename)
+        else:
+            # get_variant также читает БД. Подменяем только транзакцию записи.
+            store = main.store_draft
+
+            def failing_store(*args):
+                patch.setattr(main.db, "connection", reject_commit)
+                return store(*args)
+
+            patch.setattr(main, "store_draft", failing_store)
+        client = TestClient(main.app)
+        response = client.post(
+            "/variants/1/upload",
+            files=[("files", ("first.glb", b"glTF")), ("files", ("denied.usdz", b"PK"))],
+            follow_redirects=False,
+        )
+    assert injected == [fault]
+    assert response.status_code == 500 and "Витрина не изменена" in response.json()["detail"]
+    assert snapshot() == before
+    assert f'href="/models/{before[2]}/viewer"' in web.get("/products/1?variant=1").text
+    print(f"{fault}: versions={before[0]}, files={before[1]}, current={before[2]}, changes=0")

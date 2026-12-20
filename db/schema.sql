@@ -90,6 +90,7 @@ CREATE TABLE models_3d (
     CONSTRAINT fk_models_3d_variant
         FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE CASCADE,
     CONSTRAINT uq_models_3d_variant_version UNIQUE (variant_id, version),
+    CONSTRAINT chk_models_3d_current_not_draft CHECK (NOT is_current OR overall_status <> 'DRAFT'),
     CONSTRAINT chk_models_3d_version_positive CHECK (version > 0),
     CONSTRAINT chk_models_3d_overall_status
         CHECK (overall_status IN ('DRAFT', 'VALIDATED', 'REJECTED', 'PUBLISHED'))

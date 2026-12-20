@@ -5,7 +5,7 @@
 <nav class="breadcrumbs"><a href="/">Каталог</a><span aria-hidden="true">/</span><span>{{ product.category.name }}</span></nav>
 {% if message %}<div class="flash" role="status">{{ message }}</div>{% endif %}
 {% if selected %}
-{% set current = selected.models|selectattr('is_current')|first|default(none) %}
+{% set current = selected.models|selectattr('is_current')|rejectattr('overall_status', 'equalto', 'DRAFT')|first|default(none) %}
 <section class="product-overview">
     {{ photo(product, selected, current, false) }}
     <div class="product-copy">
@@ -23,10 +23,14 @@
         <p class="small muted">Артикул {{ selected.sku }}</p>
     </div>
 </section>
+{% if not managing %}
+<a class="btn btn--ghost" href="?variant={{ selected.id }}&amp;manage=true#models">Проверка и управление моделями</a>
+{% else %}
 <details class="card model-workspace" id="models" {% if managing %}open{% endif %}>
     <summary>Проверка и управление моделями</summary>
     <div class="upload-block">
         <h2>Новая версия для {{ selected.sku }}</h2>
+        <p class="small muted">Новая версия сохранится как черновик. Для замены модели на витрине проверьте файлы и утвердите версию.</p>
         <form method="post" action="/variants/{{ selected.id }}/upload" enctype="multipart/form-data">
             <input aria-label="Файлы модели" type="file" name="files" accept=".glb,.usdz" multiple required>
             <button class="btn btn--primary" type="submit">Загрузить GLB / USDZ</button>
@@ -41,6 +45,7 @@
     <p class="muted">Для этого варианта ещё нет моделей.</p>
     {% endfor %}
 </details>
+{% endif %}
 {% else %}
 <h1>{{ product.name }}</h1><p>Для этого товара пока нет доступных вариантов.</p>
 {% endif %}

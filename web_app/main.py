@@ -17,7 +17,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import logging
 import mimetypes
+import shutil
+from tempfile import TemporaryDirectory
 import os
 import sys
 from html import escape
@@ -295,10 +299,10 @@ def product_detail(
 # 3D-просмотр версии модели (Операция 5 — код встраивания)
 # ---------------------------------------------------------------------------
 @app.get("/models/{model_id}/viewer", response_class=HTMLResponse)
-def model_viewer(request: Request, model_id: int):
+def model_viewer(request: Request, model_id: int, manage: bool = False):
     """Интерактивный просмотр версии модели в ``<model-viewer>`` + код встраивания."""
     model = db.get_model_version(model_id)
-    if model is None:
+    if model is None or (model["overall_status"] == "DRAFT" and not manage):
         raise HTTPException(status_code=404, detail="Версия модели не найдена")
 
     files = model["files"]
@@ -322,6 +326,31 @@ def model_viewer(request: Request, model_id: int):
 # ---------------------------------------------------------------------------
 # Загрузка новой версии модели
 # ---------------------------------------------------------------------------
+def store_draft(variant_id: int, files: list) -> tuple[int, int]:
+    """Записывает комплект до фиксации транзакции, очищает его при откате."""
+    published_dir = None
+    try:
+        with TemporaryDirectory(dir=STORAGE_MODELS_DIR, prefix=".upload-") as tmp:
+            stage = Path(tmp)
+            for entry in files:
+                content = entry["content"]
+                if (stage / entry["file_name"]).write_bytes(content) != len(content):
+                    raise OSError("Неполная запись файла")
+                entry["size"] = len(content)
+                entry["sha256"] = hashlib.sha256(content).hexdigest()
+            with db.connection() as conn, conn.cursor() as cur:
+                model_id, version = db.insert_draft(cur, variant_id, files, STORAGE_MODELS_DIR)
+                target = STORAGE_MODELS_DIR / f"model_{model_id}"
+                stage.rename(target)
+                published_dir = target
+            published_dir = None  # COMMIT выполнен
+            return model_id, version
+    except Exception:
+        if published_dir is not None:
+            shutil.rmtree(published_dir)
+        raise
+
+
 @app.post("/variants/{variant_id}/upload")
 async def upload_variant(
     variant_id: int,
@@ -361,22 +390,17 @@ async def upload_variant(
     if variant is None:
         raise HTTPException(status_code=404, detail="Вариант товара не найден")
 
-    version = db.next_version_for_variant(variant_id)
-    model_id = db.save_new_model_version(
-        variant_id=variant_id,
-        version=version,
-        files_data=parsed,
-        created_by=created_by,
-    )
+    try:
+        model_id, version = store_draft(variant_id, parsed)
+    except OSError as exc:
+        logging.getLogger(__name__).exception("Ошибка сохранения файлов SKU %s", variant_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Не удалось сохранить комплект файлов. Витрина не изменена. Повторите загрузку.",
+        ) from exc
 
-    # Сохранение физических файлов на диск (каталог версии модели).
-    target_dir = STORAGE_MODELS_DIR / f"model_{model_id}"
-    target_dir.mkdir(parents=True, exist_ok=True)
-    for entry in parsed:
-        with open(target_dir / entry["file_name"], "wb") as handle:
-            handle.write(entry["content"])
-
-    message = f"Загружена версия {version} модели (id={model_id})."
+    message = (f"Загружен черновик версии {version} (id={model_id}). "
+               "На витрине он появится после проверки и утверждения.")
     return RedirectResponse(
         url=management_url(variant["product_id"], variant_id, model_id, message),
         status_code=303,
@@ -471,19 +495,10 @@ def approve_model(model_id: int):
     if model is None:
         raise HTTPException(status_code=404, detail="Версия модели не найдена")
 
-    report = model.get("last_report")
-    if not report or report["validation_status"] != "PASSED":
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "Ручное утверждение доступно только для модели со статусом "
-                "проверки PASSED"
-            ),
-        )
-
-    if model["overall_status"] != "PUBLISHED":
-        db.update_model_status(model_id, "VALIDATED")
-    message = f"Менеджер подтвердил соответствие модели № {model_id} товару. Ответ маркетплейса учитывается отдельно."
+    if not db.approve_version(model_id, model["variant_id"]):
+        raise HTTPException(status_code=403, detail="Для утверждения нужна проверка PASSED.")
+    message = (f"Менеджер подтвердил соответствие модели № {model_id} товару. "
+               "Версия показана на витрине. Ответ маркетплейса учитывается отдельно.")
     return RedirectResponse(
         url=management_url(model["product"]["id"], model["variant_id"], model_id, message),
         status_code=303,
